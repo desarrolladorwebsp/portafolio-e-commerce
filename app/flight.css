@@ -1,0 +1,421 @@
+.runway[data-live="true"]::after {
+  content: "";
+  display: block;
+  height: calc(300svh - 3 * var(--head));
+}
+.runway[data-live="true"] .pinned {
+  position: sticky;
+  top: var(--head);
+}
+.flightCanvas,
+.flightBackdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72%;
+  height: 100%;
+  pointer-events: none;
+}
+.flightCanvas {
+  opacity: 0;
+  transition: opacity 0.48s;
+}
+[data-live="true"] .flightCanvas {
+  opacity: 1;
+}
+.flightBackdrop {
+  width: 100%;
+  background:
+    linear-gradient(90deg, #000 5%, transparent 58%),
+    url("/images/studio1536.webp") center/100% 100% no-repeat;
+  opacity: var(--reveal, 0);
+  scale: calc(1.09 - var(--reveal, 0) * 0.09);
+}
+.runway .stage,
+.runway .caption {
+  opacity: var(--intro, 1);
+}
+.runway .caption {
+  translate: calc((var(--intro, 1) - 1) * 8vw) 0;
+}
+.spotlight {
+  position: absolute;
+  left: var(--pad);
+  top: 50%;
+  translate: 0 -50%;
+  animation: specIn 0.32s ease-out both;
+}
+.spotlight h2 {
+  font-size: 6.9vw;
+  letter-spacing: -0.02em;
+  transform: skewX(-6deg);
+  line-height: 1.04;
+  width: max-content;
+}
+.spotlight h2 strong {
+  display: block;
+  width: max-content;
+  font-size: 10.55vw;
+  font-weight: 400;
+  background: linear-gradient(
+    108deg,
+    #ff0087 10%,
+    #ff493d 48%,
+    #ffb500 85%,
+    #ffdf00
+  );
+  background-clip: text;
+  color: transparent;
+}
+.spotlight p {
+  font-size: clamp(24px, 2.25vw, 52px);
+  font-weight: 750;
+  margin: 1.25vw 0 1.8vw;
+}
+.spotlight .cta {
+  font-size: clamp(16px, 1.45vw, 28px);
+}
+.spec {
+  animation: specIn 0.28s ease-out both;
+}
+@keyframes specIn {
+  from {
+    opacity: 0.42;
+    translate: 0 15px;
+  }
+}
+.flightTools {
+  position: absolute;
+  right: var(--pad);
+  bottom: var(--inset);
+  display: flex;
+  gap: 8px;
+}
+.flightTools button {
+  border: 1px solid #ffffff75;
+  background: #06030c75;
+  backdrop-filter: blur(10px);
+  width: clamp(44px, 3vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.flightTools button:hover {
+  background: white;
+  color: #000;
+}
+.flightTools button:last-child svg {
+  animation: downHint 1.4s 3;
+}
+@keyframes downHint {
+  50% {
+    translate: 0 4px;
+  }
+}
+@media (max-width: 700px) {
+  .flightCanvas {
+    width: 100%;
+  }
+  .spotlight .cta {
+    gap: 1em;
+    padding: 0 1.2em;
+  }
+  .flightTools {
+    gap: 2px;
+  }
+  .flightTools button {
+    border: 0;
+    background: transparent;
+  }
+  .runway[data-live="true"] .pager {
+    gap: 1.6vw;
+  }
+  .runway[data-live="true"] .dash {
+    width: 7vw;
+  }
+  .flightTools {
+    right: 3vw;
+  }
+}
+@media (max-width: 370px) {
+  .spotlight .cta {
+    padding: 0 0.95em;
+    gap: 0.5em;
+  }
+  .runway[data-live="true"] .pager span {
+    display: none;
+  }
+  .flightTools {
+    right: 2vw;
+  }
+}
+
+@media (min-width: 701px) {
+  .flightCanvas {
+    mask-image: linear-gradient(90deg, transparent, #000 14%);
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .runway[data-live="true"] .stage {
+    width: 76%;
+    right: 0;
+    mask-image: linear-gradient(90deg, transparent, #000 20%);
+  }
+  .runway[data-live="true"] .caption {
+    margin: 3vw 0 2vw var(--pad);
+  }
+  .runway[data-live="true"] h1 {
+    font-size: 7.6vw;
+  }
+  .runway[data-live="true"] .caption p {
+    font-size: 13px;
+    margin: 1vw 0;
+  }
+  .runway[data-live="true"] .campaignActions {
+    gap: 6px;
+  }
+  .runway[data-live="true"] .campaignActions button {
+    font-size: 12px;
+    gap: 0.5em;
+    padding: 0 0.9em;
+    height: 44px;
+    min-height: 44px;
+  }
+  .runway[data-live="true"] .pager {
+    margin-top: 1vw;
+  }
+  .flightCanvas {
+    width: 65%;
+    height: 100%;
+  }
+  .spotlight h2 {
+    font-size: 6.4vw;
+  }
+  .spotlight h2 strong {
+    font-size: 9.5vw;
+  }
+  .spotlight p {
+    font-size: 19px;
+    margin: 1vw 0;
+  }
+  .flightBackdrop {
+    background:
+      linear-gradient(90deg, #000, transparent 70%),
+      url("/images/studio860.webp") center/100% 100% no-repeat;
+  }
+  .runway .hotspot .tag {
+    font-size: 12px;
+    margin-top: 0;
+  }
+  .runway[data-live="true"] .hotspot {
+    top: 19%;
+    right: 6%;
+    left: 48%;
+  }
+}
+@media (min-aspect-ratio: 2/1) and (min-width: 701px) {
+  .runway[data-live="true"] .caption {
+    margin: 2vw 0 1vw var(--pad);
+  }
+  .runway[data-live="true"] h1 {
+    font-size: 6.25vw;
+  }
+  .runway[data-live="true"] .caption p {
+    font-size: 1.6vw;
+    margin: 1.2vw 0;
+  }
+  .runway[data-live="true"] .pager {
+    margin-top: 1vw;
+  }
+  .spotlight h2 {
+    font-size: 5.8vw;
+  }
+  .spotlight h2 strong {
+    font-size: 8vw;
+  }
+  .spotlight p {
+    margin: 0.7vw 0;
+  }
+  .spotlight {
+    top: 50%;
+  }
+}
+.runway[data-live="true"] .pager {
+  width: max-content;
+}
+.runway[data-live="true"] + .tiles button {
+  animation: none;
+}
+.runway[data-live="true"] .campaign:has(.spotlight) .stage {
+  visibility: hidden;
+}
+
+/* One viewport including the sticky masthead. Allow extra height for large text. */
+.runway .campaign {
+  --stacked: 0;
+  --inset: clamp(14px, 4svh, 52px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - var(--head));
+  min-height: calc(100dvh - var(--head));
+}
+.runway .stage {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.runway .stage img {
+  object-fit: cover;
+  object-position: 50% 33%;
+}
+.runway .caption {
+  margin-block: var(--inset);
+}
+.runway .pager button {
+  min-width: 40px;
+}
+.runway .pager button.dash {
+  min-width: 0;
+}
+.runway .flightBackdrop {
+  background-size: cover;
+}
+@media (min-width: 701px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .runway .stage {
+    width: 82%;
+    right: 0;
+    mask-image: linear-gradient(90deg, transparent, black 32%);
+  }
+  .runway .stage img {
+    object-position: 38% 45%;
+  }
+  .runway .caption h1 {
+    font-size: 9.1vw;
+  }
+  .runway .caption p {
+    margin: 2.6svh 0 3.4svh;
+  }
+  .runway .pager {
+    margin-top: 4.4svh;
+  }
+}
+@media (min-width: 701px) and (min-aspect-ratio: 9/5) {
+  .runway[data-live="true"] .caption {
+    margin-block: 1.5svh;
+  }
+  .runway[data-live="true"] h1 {
+    font-size: min(8.25vw, 14.2svh);
+  }
+  .runway[data-live="true"] .caption p {
+    margin: 2svh 0 2.5svh;
+  }
+  .runway[data-live="true"] .pager {
+    margin-top: 2.5svh;
+  }
+}
+@media (orientation: portrait) {
+  .runway .campaign {
+    --stacked: 1;
+    justify-content: flex-end;
+    padding-top: min(40svh, 49vw);
+  }
+  .runway .caption {
+    margin: 0 0 var(--inset) var(--pad);
+  }
+  .runway .stage,
+  .runway [data-index="2"] .stage {
+    right: 0;
+    width: 100%;
+    min-height: 0;
+    height: var(--photo-height, 70%);
+    mask-image: linear-gradient(0deg, transparent, #000 29%);
+  }
+  .runway .stage img {
+    object-position: 43% 50%;
+  }
+  .runway .stage .hotspot {
+    left: 52%;
+    top: 20%;
+    right: 5%;
+  }
+  .runway [data-index="1"] .hotspot {
+    top: 33%;
+    left: 60%;
+  }
+  .runway .caption h1 {
+    font-size: min(15.4vw, 8.7svh);
+  }
+  .runway .caption p {
+    margin: clamp(7px, 1.9svh, 22px) 0 clamp(12px, 2.9svh, 28px);
+    font-size: clamp(15px, 4.4vw, 24px);
+  }
+  .runway .pager {
+    margin-top: clamp(9px, 2.6svh, 34px);
+  }
+  .runway .flightCanvas {
+    width: 100%;
+    mask-image: none;
+  }
+  .runway .flightBackdrop {
+    background:
+      linear-gradient(transparent 28%, black 74%),
+      url("/images/studio860.webp") top center / 100% 70% no-repeat;
+  }
+  .runway .spotlight {
+    top: auto;
+    bottom: var(--inset);
+    translate: none;
+  }
+  .runway .spotlight h2 {
+    font-size: min(13.5vw, 7svh);
+  }
+  .runway .spotlight h2 strong {
+    font-size: min(20.8vw, 10.8svh);
+  }
+  .runway .spotlight p {
+    font-size: clamp(22px, 6.6vw, 38px);
+    margin: 1.2svh 0 2.3svh;
+  }
+  .runway .campaignActions .cta {
+    font-size: clamp(14px, 4.2vw, 22px);
+  }
+}
+@media (orientation: portrait) and (min-width: 701px) {
+  .runway .caption p {
+    max-width: 20em;
+  }
+  .runway .campaignActions .enterStudio {
+    font-size: 19px;
+  }
+  .runway .pager {
+    gap: 14px;
+  }
+  .runway .pager button {
+    width: 52px;
+  }
+  .runway .pager button.dash {
+    width: 5vw;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .runway[data-live="true"] .caption {
+    margin-block: 1svh;
+  }
+  .runway[data-live="true"] .caption h1 {
+    font-size: min(7vw, 13svh);
+  }
+  .runway[data-live="true"] .caption p {
+    margin: 1.4svh 0;
+    font-size: 13px;
+  }
+  .runway[data-live="true"] .pager {
+    margin-top: 1svh;
+  }
+  .runway[data-live="true"] .spotlight h2 {
+    font-size: min(6.2vw, 12svh);
+  }
+  .runway[data-live="true"] .spotlight h2 strong {
+    font-size: min(9vw, 16svh);
+  }
+}
