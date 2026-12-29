@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { stops } from "../app/sequence";
 
 async function jump(page: Page, value: number) {
   await page.evaluate((t) => {
@@ -41,13 +42,18 @@ for (const width of [390, 1440]) {
       page.getByRole("button", { name: "Pausar animación" }),
     ).toHaveCount(0);
     await expect(page.locator(".flightTools button")).toHaveCount(1);
-    const names = ["Lentes Nova", "Audífonos Pulse", "Audífonos Bloom"];
-    for (const [t, i] of [
-      [0.245, 0],
-      [0.595, 1],
-      [0.94, 2],
-      [0.245, 0],
-    ]) {
+    await expect(page.locator(".caption .pager")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Ver Lentes Nova" }),
+    ).toBeVisible();
+    const names = ["Audífonos Pulse", "Audífonos Bloom"];
+    const panel = page.locator(".pinned");
+    const height = (await panel.boundingBox())!.height;
+    expect(
+      Math.abs((await track.boundingBox())!.height - 3 * height),
+    ).toBeLessThan(2);
+    for (const i of [0, 1, 0]) {
+      const t = stops[i];
       await jump(page, t);
       await expect(track).toHaveAttribute("data-chapter", String(i));
       await expect(page.locator(".spec h2")).toHaveAccessibleName(names[i]);
@@ -69,7 +75,7 @@ for (const width of [390, 1440]) {
       height: phone ? 90 : 160,
     };
     const before = await page.screenshot({ clip: crop });
-    await jump(page, 0.331);
+    await jump(page, 0.615);
     await expect
       .poll(async () => !(await page.screenshot({ clip: crop })).equals(before))
       .toBeTruthy();
@@ -77,13 +83,16 @@ for (const width of [390, 1440]) {
     await page
       .getByRole("button", { name: "Ver producto", exact: true })
       .click();
-    await expect(page.getByRole("dialog")).toContainText("Lentes Nova");
+    await expect(page.getByRole("dialog")).toContainText("Audífonos Pulse");
     await page.keyboard.press("Escape");
     await expect(track).toHaveAttribute("data-chapter", "0");
-    await page.getByRole("button", { name: "Producto siguiente" }).click();
+    const advance = page.getByRole("button", { name: "Continuar hacia abajo" });
+    await advance.click();
     await expect(track).toHaveAttribute("data-chapter", "1");
-    await page.getByRole("button", { name: "Ver tienda", exact: true }).click();
-    await expect(page.locator("#trends")).toBeInViewport();
+    await advance.click();
+    await expect(page.locator(".tiles button").first()).toBeInViewport({
+      ratio: 0.99,
+    });
     await jump(page, 0);
     await expect(track).toHaveAttribute("data-chapter", "-1");
     await expect(
@@ -144,26 +153,65 @@ test("Controles de portada y acceso a productos en vertical y horizontal", async
     [667, 375],
     [768, 1024],
     [844, 390],
+    [1162, 955],
     [1366, 768],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const t of [0, 0.595]) {
+    for (const t of [0, ...stops]) {
       await jump(page, t);
       await expect(runway).toHaveAttribute(
         "data-chapter",
-        t === 0 ? "-1" : "1",
+        String(stops.indexOf(t)),
       );
       const base = t === 0 ? ".caption" : ".spotlight";
-      const pager = await page.locator(base + " .pager").boundingBox();
+      const pager = page.locator(base + " .pager");
       const next = await page.locator(".flightTools").boundingBox();
       const buttons = await page
         .locator(base + " .campaignActions button:last-child")
         .boundingBox();
       expect(buttons!.x + buttons!.width, width + "cta").toBeLessThan(width);
-      expect(pager!.x + pager!.width, width + "pager").toBeLessThanOrEqual(
-        next!.x + 1,
-      );
+      if (t === 0) {
+        const bar = await pager.boundingBox();
+        expect(bar!.x + bar!.width, width + "pager").toBeLessThanOrEqual(
+          next!.x + 1,
+        );
+      } else {
+        await expect(pager).toHaveCount(0);
+        expect(
+          buttons!.x + buttons!.width <= next!.x ||
+            buttons!.y + buttons!.height <= next!.y,
+          width + "px: la flecha debe quedar libre",
+        ).toBe(true);
+      }
       if (t && process.env.VYRA_QA) await capture(page, "Ancho", width);
     }
+  }
+});
+
+test("Las tres campañas llevan directamente a Pulse, Bloom y categorías", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const current = page.locator(".spotlight h2");
+  const track = page.locator(".runway");
+  await expect(track).toHaveAttribute("data-live", "true", { timeout: 12000 });
+  for (const index of [1, 2, 3]) {
+    await btn("Campaña " + index).click();
+    await btn("Descubrir productos en 3D").click();
+    await expect(current).toHaveAccessibleName("Audífonos Pulse");
+    await btn("Continuar hacia abajo").click();
+    await expect(current).toHaveAccessibleName("Audífonos Bloom");
+    await btn("Continuar hacia abajo").click();
+    await expect
+      .poll(() =>
+        track.evaluate((el) =>
+          Math.abs(scrollY - el.getBoundingClientRect().height),
+        ),
+      )
+      .toBeLessThan(2);
+    await btn("VYRA, inicio").click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   }
 });
