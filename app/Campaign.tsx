@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePageTurns } from "./usePageTurns";
 import { useRunway } from "./useRunway";
-import { orderFor, stops } from "./sequence";
+import { featured, stops } from "./sequence";
 import {
   ChevronsDown,
   AudioLines,
@@ -51,8 +51,7 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
   const turnTo = usePageTurns(paged, obscured, track, pin, scrollTo);
 
   const focused = chapter >= 0;
-  const order = orderFor(index);
-  const feature = product(order[Math.max(chapter, 0)]);
+  const feature = product(featured[Math.max(chapter, 0)]);
   const [kind, title] = feature.name.split(" ");
   const seek = (i: number) => {
     if (!paged) {
@@ -328,35 +327,6 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
                       Ver tienda <ArrowRight />
                     </button>
                   )}
-                </div>
-                <div className="pager flex items-center">
-                  <button
-                    aria-label={
-                      chapter === 0 ? "Volver a portada" : "Producto anterior"
-                    }
-                    onClick={() => move(-1)}
-                  >
-                    <ArrowLeft />
-                  </button>
-                  <button
-                    aria-label={
-                      chapter === 2 ? "Ir al catálogo" : "Producto siguiente"
-                    }
-                    onClick={() => move(1)}
-                  >
-                    <ArrowRight />
-                  </button>
-                  <span>0{chapter + 1}</span>
-                  {order.map((id, i) => (
-                    <button
-                      className="dash"
-                      key={id}
-                      aria-label={"Mostrar " + product(id).name}
-                      aria-current={chapter === i}
-                      onClick={() => seek(i)}
-                    />
-                  ))}
-                  <span>03</span>
                 </div>
               </div>
             )}

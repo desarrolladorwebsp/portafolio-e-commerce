@@ -1,9 +1,10 @@
 import { useLayoutEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { stops } from "./sequence";
 
-// Measure silence between wheel events, not time spent reading a page.
-const WHEEL_GAP_MS = 120;
-const WHEEL_TRAVEL_MS = 185;
+// Separate gesture impulses without imposing a pause after landing.
+const GESTURE_GAP_MS = 120;
+const TURN_MS = 185;
+const SWIPE_PX = 18;
 const FADING_GAP_MS = 520;
 const EPS = 2;
 const STORE = stops.length + 1;
@@ -31,6 +32,7 @@ export function usePageTurns(
       lastDistance = 0,
       accumulated = 0,
       settle = 0;
+    let lastSwipe = -Infinity;
     let touch: {
       x: number;
       y: number;
@@ -81,7 +83,7 @@ export function usePageTurns(
       resetWheel();
       clearTimeout(settle);
     }
-    // A wheel turn should take the same time on a laptop and a tall display.
+    // Wheel and touch share one duration regardless of the screen height.
     // Start in the event itself and cancel the old target on a new gesture.
     function glideTo(target: number) {
       const start = performance.now();
@@ -99,7 +101,7 @@ export function usePageTurns(
       }
       function draw() {
         if (cancelGlide !== stop) return;
-        const progress = (performance.now() - start + 10) / WHEEL_TRAVEL_MS;
+        const progress = (performance.now() - start + 10) / TURN_MS;
         if (progress >= 1) return finish();
         const eased = 1 - (1 - progress) ** 2;
         window.scrollTo({
@@ -109,11 +111,11 @@ export function usePageTurns(
         frame = requestAnimationFrame(draw);
       }
       // The renderer can be waiting on its first frame when the wheel turns.
-      const deadline = window.setTimeout(finish, WHEEL_TRAVEL_MS);
+      const deadline = window.setTimeout(finish, TURN_MS);
       cancelGlide = stop;
       draw();
     }
-    function turn(from: number, to: number, points: number[], wheel = false) {
+    function turn(from: number, to: number, points: number[], glide = false) {
       cancelGlide?.();
       clearTimeout(settle);
       returningFromStore = false;
@@ -121,7 +123,7 @@ export function usePageTurns(
         from !== to && Math.abs(points[to] - scrollY) > EPS
           ? { from, to }
           : null;
-      if (wheel) glideTo(points[to]);
+      if (glide) glideTo(points[to]);
       else navigate(points[to]);
     }
     select.current = (i) => {
@@ -130,14 +132,14 @@ export function usePageTurns(
       resetWheel();
       turn(nearest(points), i, points);
     };
-    function step(direction: number, points: number[], wheel = false) {
+    function step(direction: number, points: number[], glide = false) {
       const from = motion?.to ?? nearest(points);
       const forward =
         motion && Math.sign(motion.to - motion.from) === direction;
-      // Only a distinct wheel gesture can continue an unfinished wheel turn.
-      if (forward && !(wheel && cancelGlide)) return;
+      // A new gesture can continue a glide without waiting for the last frame.
+      if (forward && !(glide && cancelGlide)) return;
       const to = motion && !forward ? motion.from : from + direction;
-      if (to >= 0 && to <= STORE) turn(from, to, points, wheel);
+      if (to >= 0 && to <= STORE) turn(from, to, points, glide);
     }
     function wheel(e: WheelEvent) {
       if (
@@ -173,9 +175,11 @@ export function usePageTurns(
       const crossing = returningFromStore && d < 0;
       const tail =
         fading &&
-        (decreasing ? gap < FADING_GAP_MS : (!atStore || crossing) && gap < 290);
+        (decreasing
+          ? gap < FADING_GAP_MS
+          : (!atStore || crossing) && gap < 290);
       const coasting =
-        same && (gap < (crossing ? WHEEL_TRAVEL_MS : WHEEL_GAP_MS) || tail);
+        same && (gap < (crossing ? TURN_MS : GESTURE_GAP_MS) || tail);
       decreasing = fading && coasting;
       lastWheel = e.timeStamp;
       lastDistance = distance;
@@ -212,7 +216,8 @@ export function usePageTurns(
         accumulated = 0;
         return;
       }
-      if (gap >= WHEEL_GAP_MS || Math.sign(accumulated) !== d) accumulated = 0;
+      if (gap >= GESTURE_GAP_MS || Math.sign(accumulated) !== d)
+        accumulated = 0;
       const reversing = wheelDirection && !same && gap < 450;
       accumulated += d * distance;
       if (Math.abs(accumulated) < (reversing ? 16 : 2)) return;
@@ -242,17 +247,45 @@ export function usePageTurns(
         if (e.cancelable) e.preventDefault();
         return;
       }
-      const delta = touch.y - e.touches[0].clientY;
-      if (Math.abs(delta) <= Math.abs(touch.x - e.touches[0].clientX)) return;
+      const finger = e.touches[0];
+      const delta = touch.y - finger.clientY;
+      const across = Math.abs(touch.x - finger.clientX);
+      if (Math.abs(delta) <= across) {
+        // Leave a horizontal drag to the carousel, even if it curves later.
+        if (across >= SWIPE_PX && across > Math.abs(delta) * 1.5) touch = null;
+        return;
+      }
+      const direction = Math.sign(delta);
+      // Ignore a split contact only during the first part of a turn. A
+      // reversal or a new swipe on an already landed view always works.
+      if (
+        motion &&
+        Math.sign(motion.to - motion.from) === direction &&
+        e.timeStamp - lastSwipe < GESTURE_GAP_MS
+      ) {
+        if (e.cancelable) e.preventDefault();
+        if (Math.abs(delta) >= SWIPE_PX) touch.consumed = true;
+        return;
+      }
       const points = positions();
-      if (!motion && delta > 0 && scrollY >= points[STORE] - EPS) {
+      const store = points[STORE];
+      if (
+        delta > 0 &&
+        (scrollY >= store - EPS || (cancelGlide && motion?.to === STORE))
+      ) {
+        // A fresh swipe over categories belongs to the native scroll view.
         touch = null;
+        if (cancelGlide && motion?.to === STORE) {
+          interrupt();
+          window.scrollTo({ top: store, behavior: "instant" });
+        }
         return;
       }
       if (e.cancelable) e.preventDefault();
-      if (Math.abs(delta) < 32) return;
+      if (Math.abs(delta) < SWIPE_PX) return;
       touch.consumed = true;
-      step(Math.sign(delta), points);
+      lastSwipe = e.timeStamp;
+      step(direction, points, true);
     }
     function end(e: TouchEvent) {
       const turned = touch?.consumed;
@@ -327,6 +360,18 @@ export function usePageTurns(
         if (Math.abs(points[to] - scrollY) > EPS) turn(i, to, points);
       }, 240);
     }
+    function resize() {
+      // Phone toolbars can change the viewport while a finger is moving.
+      // Keep the selected stop, not its old pixel coordinate. Preserve the
+      // return boundary until the store's native momentum has dissipated.
+      const destination = cancelGlide ? motion?.to : undefined;
+      const returning = returningFromStore;
+      interrupt();
+      returningFromStore = returning;
+      if (destination !== undefined && allowed()) {
+        window.scrollTo({ top: positions()[destination], behavior: "instant" });
+      }
+    }
     function pointer(e: PointerEvent) {
       if (e.pointerType !== "touch") interrupt();
     }
@@ -341,11 +386,11 @@ export function usePageTurns(
       passive: true,
     });
     window.addEventListener("touchmove", move, capture);
-    window.addEventListener("touchend", end, true);
+    window.addEventListener("touchend", end, capture);
     window.addEventListener("touchcancel", end, true);
     window.addEventListener("keydown", key, true);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", interrupt);
+    window.addEventListener("resize", resize);
     window.addEventListener("pointerdown", pointer);
     window.addEventListener("click", interrupt, true);
     return () => {
@@ -360,7 +405,7 @@ export function usePageTurns(
       window.removeEventListener("touchcancel", end, true);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", interrupt);
+      window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", pointer);
       window.removeEventListener("click", interrupt, true);
     };

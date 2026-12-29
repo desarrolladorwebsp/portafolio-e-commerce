@@ -35,7 +35,7 @@ test("Al cambiar movimiento se conserva producto, foco y distancia al catálogo"
   await enter(page);
   const cta = page.locator(".spotlight .cta");
   const chapter = page.locator(".spotlight h2");
-  for (const index of [0, 1, 2]) {
+  for (const index of stops.keys()) {
     await visit(page, index);
     const y = await page.evaluate(() => scrollY);
     const name = await chapter.getAttribute("aria-label");
@@ -162,11 +162,11 @@ test("Nova conserva el margen real de las patillas con arrastre táctil y zoom m
   expect(zoomed.pad).toBeGreaterThanOrEqual(12);
   await expect(btn("Restablecer vista")).toBeInViewport();
 });
-test("Nova conserva la vista al girar y Pulse admite tres toques sin avanzar", async ({
+test("Bloom conserva la vista al girar y Pulse admite tres toques sin avanzar", async ({
   page,
 }) => {
   await enter(page);
-  await visit(page, 0);
+  await visit(page, 1);
   for (const [width, height] of [
     [568, 320],
     [667, 375],
@@ -175,13 +175,13 @@ test("Nova conserva la vista al girar y Pulse admite tres toques sin avanzar", a
   ]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator(".spotlight h2")).toHaveAccessibleName(
-      "Lentes Nova",
+      "Audífonos Bloom",
     );
     await expect(page.locator(".spotlight .cta")).toBeInViewport({
       ratio: 0.99,
     });
   }
-  await visit(page, 1);
+  await visit(page, 0);
   const wave = page.getByRole("button", { name: "Activar onda visual" });
   const y = await page.evaluate(() => scrollY);
   for (let i = 0; i < 3; i++) await wave.tap();

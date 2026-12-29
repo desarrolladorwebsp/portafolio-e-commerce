@@ -21,7 +21,9 @@ Antes de vender se requiere validar la marca y el catálogo, conectar inventario
 
 ## Portada en movimiento
 
-La portada y cada uno de los tres productos ocupan una pantalla, incluida la cabecera. Un gesto vertical, la rueda, el trackpad o las teclas de avance y retroceso de página llevan a la vista siguiente o anterior. Un giro rápido de la rueda avanza una sola vista. Una ráfaga continua cuenta como un solo gesto. El movimiento empieza con el primer giro y dura unos 185 ms. Si llega otro giro independiente antes de que termine la transición, el recorrido continúa hacia la vista siguiente. Los impulsos de la misma ráfaga y la inercia se filtran. Puedes invertir el sentido de inmediato y los pequeños rebotes se filtran. Después de Bloom aparecen las categorías y se puede recorrer el catálogo libremente. Al iniciar desde la campaña de audio aparece Pulse primero.
+La secuencia vertical tiene tres vistas de pantalla completa, incluida la cabecera. La primera es la portada que permite cambiar de campaña en horizontal. Al bajar desde cualquiera de las campañas se ven primero los audífonos Pulse y después los Bloom. Al salir de Bloom aparecen las categorías y el desplazamiento de la tienda es libre.
+
+El dedo y la rueda comparten una transición de 185 ms. Un gesto vertical de 18 px inicia el cambio sin esperar a levantar el dedo. Los movimientos de ese mismo contacto cuentan como un único avance. Se puede invertir la dirección y encadenar gestos independientes. Un arrastre horizontal sigue controlando el carrusel.
 
 La flecha doble avanza una vista. **Ver producto** abre la ficha y **Explorar tienda** lleva directo al catálogo. Si la portada supera el alto disponible, se desplaza libremente y la flecha doble lleva a categorías. Al girar el dispositivo entre dos tamaños que admiten el recorrido, se conserva el producto visible. Consulta la [auditoría del desplazamiento](AUDITORIA-SCROLL.md).
 
@@ -29,13 +31,13 @@ app/usePageTurns.ts controla los gestos de la portada y evita saltos múltiples 
 
 ## Cinco animaciones integradas
 
-- **Salto solar.** Sobre la foto, los lentes mantienen su posición y se detienen tras un leve giro inicial. El primer desplazamiento abre un portal de luz con profundidad, filamentos y partículas. El recorrido se invierte al subir.
+- **Lentes en portada.** Sobre la foto, los lentes mantienen su posición tras un leve giro inicial. Al deslizar hacia arriba se repliegan para dar paso a Pulse. Se puede abrir Nova desde la foto, el catálogo y el estudio.
 - **Onda sonora.** En la vista de Pulse, toca el modelo o pulsa **Activar onda**. El ecualizador y las partículas reaccionan en el mismo lienzo, sin reproducir audio.
 - **Galería orbital.** Desliza en horizontal, usa las flechas o elige una tarjeta. La galería usa perspectiva CSS y GSAP sobre botones de categoría. La rueda y los gestos verticales mantienen la navegación de la tienda.
 - **Barrido láser.** Abre la ficha de Nova para ver el paso de la malla al acabado espejo. El botón de escaneo repite el efecto. **Ver en 3D** habilita el giro manual. Con movimiento reducido se muestra primero la foto.
 - **Despiece magnético.** Al llegar a Bloom comienza un ciclo automático de 7,5 segundos. Las guías se extienden, se separan las almohadillas y salen en secuencia la cubierta, el aro de retención, el imán, la bobina y el diafragma. Las piezas vuelven a su sitio en orden inverso. En **Despiece 3D**, usa el deslizador o **Unir piezas** y **Separar piezas** para explorar el interior. El conjunto es una interpretación del producto ficticio.
 
-Los efectos comparten los recursos de la tienda. Los archivos principales son `app/SolarPortal.tsx`, `app/AudioGeometry.ts`, `app/AudioFinish.ts`, `app/LightStage.tsx`, `app/OrbitalGallery.tsx`, `app/Laser.tsx` y `app/Driver.tsx`. Las pruebas de interacción están en `tests/effects.spec.ts`.
+Los efectos comparten los recursos de la tienda. Los archivos principales son `app/Flight.tsx`, `app/AudioGeometry.ts`, `app/AudioFinish.ts`, `app/LightStage.tsx`, `app/OrbitalGallery.tsx`, `app/Laser.tsx` y `app/Driver.tsx`. Las pruebas de interacción están en `tests/effects.spec.ts`.
 
 ## Estudio 3D
 
@@ -48,7 +50,7 @@ Para futuras iteraciones visuales se aplicaron frontend-app-builder, creative-3d
 ## Verificación móvil y 3D
 
 - `app/framing.ts` calcula los límites de la silueta según la perspectiva de la cámara y la posición de cada malla visible. En el Estudio, el zoom se limita para dejar 14 px por lado en los tamaños probados. Al cambiar el ángulo, la escala vuelve de forma gradual. En pantallas cortas se reserva primero el espacio de los controles.
-- Nova tiene dos caras, un canto y los ejes de las bisagras. El portal usa el borde de los textos y botones como límite lateral. Pulse reserva altura para su botón, sitúa la onda detrás de las copas y atenúa las partículas delanteras. Bloom adelanta el giro de la copa y reparte la apertura por capas.
+- Nova tiene dos caras, un canto y los ejes de las bisagras. Pulse reserva altura para su botón, sitúa la onda detrás de las copas y atenúa las partículas delanteras. Bloom adelanta el giro de la copa y reparte la apertura por capas.
 - Al cambiar la preferencia de movimiento durante el recorrido se mantiene la ficha con su foto, precio y acciones. Al volver a activar el movimiento se recupera la parada equivalente. Desde la tienda se conserva la distancia recorrida después de la portada.
 - En un lienzo compacto, la onda parte con 6.405 puntos. Si se detectan más de 14 fotogramas lentos en una muestra de 48, se dibujan 3.233 puntos. Una segunda muestra lenta reduce la resolución de la escena a un píxel por píxel CSS. Al abandonar la escena, el lienzo deja de solicitar fotogramas.
 

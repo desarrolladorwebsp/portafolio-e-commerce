@@ -84,8 +84,8 @@ export function useRunway(reduced: boolean, obscured: boolean) {
       frame.progress = t;
       const next = chapterAt(t);
       if (old !== next) setChapter(next);
-      stage.style.setProperty("--reveal", String(smooth(0, 0.19, t)));
-      stage.style.setProperty("--intro", String(1 - smooth(0.042, 0.148, t)));
+      stage.style.setProperty("--reveal", String(smooth(0, 0.32, t)));
+      stage.style.setProperty("--intro", String(1 - smooth(0.065, 0.25, t)));
       if (frame.active) frame.updates.dispatchEvent(new Event("draw"));
     }
     const caption = stage.querySelector<HTMLElement>(".caption")!;

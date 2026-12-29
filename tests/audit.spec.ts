@@ -66,9 +66,9 @@ test("Los impulsos de una ráfaga que dura más que la transición no quedan en 
     spin(130);
   });
   await page.waitForTimeout(880);
-  const nova = await measure(page, "Impulsos tardíos");
-  expect(nova.view).toBe("0");
-  expect(Math.abs(nova.y - nova.extra * stops[0])).toBeLessThan(2);
+  const pulse = await measure(page, "Impulsos tardíos");
+  expect(pulse.view).toBe("0");
+  expect(Math.abs(pulse.y - pulse.extra * stops[0])).toBeLessThan(2);
   await page.mouse.wheel(0, 90);
   await expect(page.locator(".runway")).toHaveAttribute("data-chapter", "1");
 });
@@ -92,7 +92,7 @@ test("Contenido más alto que la pantalla", async ({ page }) => {
   expect(result.top).toBeLessThan(before.top - 65);
   expect(result.extra).toBe(0);
 });
-test("Conservar Nova al girar el celular", async ({ page }) => {
+test("Conservar Pulse al girar el celular", async ({ page }) => {
   await start(page, 390, 844);
   await page.mouse.wheel(0, 110);
   await page.waitForTimeout(950);

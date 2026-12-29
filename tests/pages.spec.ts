@@ -17,7 +17,7 @@ async function at(page: Page, i: number) {
             const track = document.querySelector<HTMLElement>(".runway")!;
             const pin = document.querySelector<HTMLElement>(".pinned")!;
             const destination =
-              i === 4
+              i === stops.length + 1
                 ? track.offsetHeight
                 : i
                   ? (track.offsetHeight - pin.offsetHeight) * stops[i - 1]
@@ -29,7 +29,7 @@ async function at(page: Page, i: number) {
       { message: "Vista " + i, intervals: [90, 170, 180] },
     )
     .toBeLessThan(2);
-  if (i < 4)
+  if (i <= stops.length)
     await expect(page.locator(".runway")).toHaveAttribute(
       "data-chapter",
       String(i - 1),
@@ -47,12 +47,11 @@ test("La rueda avanza una sola página, sale al catálogo y vuelve", async ({
     [34, 160, 140, 77, 22, 14, 9, 4, 1],
     [860],
     [56],
-    [120],
   ].entries()) {
     const start = Date.now();
     for (const delta of burst) await page.mouse.wheel(0, delta);
     await at(page, i + 1);
-    if (i < 3)
+    if (i < stops.length)
       await page.waitForTimeout(Math.max(0, start + 1400 - Date.now()));
   }
   await expect(page.locator(".tiles button").first()).toBeInViewport({
@@ -65,10 +64,8 @@ test("La rueda avanza una sola página, sale al catálogo y vuelve", async ({
     )
     .toBeLessThan(-20);
   await page.mouse.wheel(0, -430);
-  await at(page, 4);
-  await page.mouse.wheel(0, -125);
   await at(page, 3);
-  await page.keyboard.press("PageUp");
+  await page.mouse.wheel(0, -125);
   await at(page, 2);
   await page.keyboard.press("ArrowUp");
   await at(page, 1);

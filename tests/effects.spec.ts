@@ -21,14 +21,14 @@ async function stage(page: Page, index: number) {
         pin = el.querySelector<HTMLElement>(".pinned")!;
       window.scrollTo(
         0,
-        index === 3
+        index === stops.length
           ? el.offsetHeight
           : (el.offsetHeight - pin.offsetHeight) * stops[index],
       );
     },
     { index, stops },
   );
-  if (index < 3)
+  if (index < stops.length)
     await expect(page.locator(".runway")).toHaveAttribute(
       "data-chapter",
       String(index),
@@ -59,14 +59,14 @@ for (const [width, height] of [
       await expect(page.locator(".runway")).toHaveAttribute("data-paged", "", {
         timeout: 12000,
       });
-      await stage(page, 1);
+      await stage(page, 0);
       const pos = () => page.evaluate(() => scrollY);
       const pulseY = await pos();
       if (mobile) await btn("Activar onda visual").tap();
       else await btn("Activar onda visual").click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(await pos()).toBe(pulseY);
-      await stage(page, 2);
+      await stage(page, 1);
       await btn("Despiece 3D").click();
       await expect(page.locator(".scene canvas")).toBeVisible();
       const slider = page.getByRole("slider", {
@@ -87,9 +87,9 @@ for (const [width, height] of [
       await btn("Cerrar").click();
       await expect(page.locator(".runway")).toHaveAttribute(
         "data-chapter",
-        "2",
+        "1",
       );
-      await stage(page, 3);
+      await stage(page, stops.length);
       await page.waitForTimeout(880);
       await capture(page, "Orbit");
       const start = await pos();
@@ -163,7 +163,7 @@ test("La galería deja pasar el gesto vertical hacia la tienda", async ({
   await expect(page.locator(".runway")).toHaveAttribute("data-paged", "", {
     timeout: 12000,
   });
-  await stage(page, 3);
+  await stage(page, stops.length);
   const y = await page.evaluate(() => scrollY);
   const cdp = await page.context().newCDPSession(page);
   for (const top of [510, 460, 417, 380, 304, 233])
@@ -217,7 +217,7 @@ test("Con movimiento reducido, el barrido se omite y la galería responde al tec
 });
 
 // Inspect only the rendered canvas, independently of the photograph, slides and UI.
-test("Nova reserva el portal para el primer avance y Bloom vuelve a armarse sin interacción", async ({
+test("Nova queda en la portada, Pulse aparece primero y Bloom se rearma sin interacción", async ({
   page,
 }) => {
   test.setTimeout(37000);
@@ -226,17 +226,18 @@ test("Nova reserva el portal para el primer avance y Bloom vuelve a armarse sin 
   await expect(page.locator(".runway")).toHaveAttribute("data-paged", "", {
     timeout: 12000,
   });
-  await page.addStyleTag({
-    content:
-      ".campaign > :not(.flightCanvas){visibility:hidden!important}.flightCanvas{background:black}",
-  });
   const canvas = page.locator(".flightCanvas canvas");
   const pixels = async () => {
-    const { data, info } = await sharp(await canvas.screenshot())
+    const image = await canvas.screenshot({
+      style:
+        ".campaign > :not(.flightCanvas){visibility:hidden!important}.flightCanvas{background:black}",
+    });
+    const { data, info } = await sharp(image)
       .removeAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
     let purple = 0,
+      cyan = 0,
       bandCount = 0,
       sumX = 0,
       lit = 0;
@@ -244,20 +245,32 @@ test("Nova reserva el portal para el primer avance y Bloom vuelve a armarse sin 
       const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
       if (r > 135 && b > 95 && g < 74) purple++;
       if (r > 140 && g < 130) lit++;
+      if (b > 145 && g > 90 && r < 95) cyan++;
       if (i < 3 * info.width * 176 && r > 160 && g > 84 && b > 77) {
         sumX += (i / 3) % info.width;
         bandCount++;
       }
     }
-    return { purple, lit, bandX: bandCount > 40 ? sumX / bandCount : NaN };
+    return {
+      purple,
+      cyan,
+      lit,
+      bandX: bandCount > 40 ? sumX / bandCount : NaN,
+    };
   };
   await expect(page.locator(".flightCanvas")).toHaveCSS("opacity", "1");
   const intro = await pixels();
   expect(intro.lit).toBeGreaterThan(400);
   expect(intro.purple).toBeLessThan(500);
   await stage(page, 0);
-  await expect.poll(async () => (await pixels()).purple).toBeGreaterThan(2500);
-  await stage(page, 2);
+  await expect(page.locator(".spotlight h2")).toHaveAccessibleName(
+    "Audífonos Pulse",
+  );
+  await expect(
+    page.getByRole("button", { name: "Activar onda visual" }),
+  ).toBeVisible();
+  await expect.poll(async () => (await pixels()).cyan).toBeGreaterThan(500);
+  await stage(page, 1);
   const y = await page.evaluate(() => scrollY);
   // The bridge shifts left to make room for the driver, then recenters.
   const bridge = async () => (await pixels()).bandX;

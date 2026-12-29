@@ -48,9 +48,9 @@ Extract only the raw empty studio background from this exact design. Landscape 3
 
 ## Recorrido de portada
 
-La portada ocupa el alto visible del navegador. La cabecera queda fija. Las siguientes tres vistas presentan un solo producto por pantalla y mantienen los controles de avance en la misma posición. Las categorías aparecen al salir de la última vista. En móviles se calcula el espacio para el modelo a partir de la posición real del titular. En horizontal la ficha se ubica a la izquierda y el producto a la derecha.
+La portada ocupa el alto visible del navegador. La cabecera queda fija. Las dos vistas siguientes presentan Pulse y Bloom en ese orden y mantienen los controles de avance en la misma posición. Las categorías aparecen al salir de la última vista. En móviles se calcula el espacio para el modelo a partir de la posición real del titular. En horizontal la ficha se ubica a la izquierda y el producto a la derecha.
 
-La foto de campaña se conserva al inicio. Sobre la chaqueta aparecen los lentes en 3D. Los reflejos de la ciudad responden al giro leve del lente, que conserva una posición fija. Al bajar, la foto se funde con un portal de luz que rodea a Nova. Los modelos giran y se relevan en primer plano sin abrir un diálogo. En la versión vertical el modelo ocupa la zona superior y queda espacio para el precio y los botones debajo.
+La foto de campaña se conserva al inicio. Sobre la chaqueta aparecen los lentes en 3D. Los reflejos de la ciudad responden al giro leve del lente, que conserva una posición fija. Al bajar, los lentes se repliegan y aparecen los audífonos Pulse sobre la onda de luz. Los modelos giran y se relevan en primer plano sin abrir un diálogo. En la versión vertical el modelo ocupa la zona superior y queda espacio para el precio y los botones debajo.
 
 En la comparación con el concepto se conservó el foco de la foto, la escala de Nova y el orden de las categorías. La flecha de avance queda en la esquina inferior derecha. El control de pausa del giro se conserva dentro del estudio. El concepto sirve como referencia visual. El fondo fotográfico, los modelos y los controles se renderizan por separado.
 
