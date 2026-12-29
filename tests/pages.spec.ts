@@ -41,15 +41,20 @@ test("La rueda avanza una sola página, sale al catálogo y vuelve", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await ready(page);
   await page.mouse.move(650, 430);
-  for (const delta of [34, 160, 140, 77, 22, 14, 9, 4, 1])
-    await page.mouse.wheel(0, delta);
-  await at(page, 1);
-  await page.mouse.wheel(0, 860);
-  await at(page, 2);
-  await page.mouse.wheel(0, 56);
-  await at(page, 3);
-  await page.mouse.wheel(0, 120);
-  await at(page, 4);
+  // Each deliberate turn follows a pause. A burst is a single turn,
+  // regardless of the number or magnitude of its wheel events.
+  for (const [i, burst] of [
+    [34, 160, 140, 77, 22, 14, 9, 4, 1],
+    [860],
+    [56],
+    [120],
+  ].entries()) {
+    const start = Date.now();
+    for (const delta of burst) await page.mouse.wheel(0, delta);
+    await at(page, i + 1);
+    if (i < 3)
+      await page.waitForTimeout(Math.max(0, start + 1400 - Date.now()));
+  }
   await expect(page.locator(".tiles button").first()).toBeInViewport({
     ratio: 0.99,
   });

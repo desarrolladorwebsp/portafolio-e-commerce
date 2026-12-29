@@ -37,9 +37,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".flightCanvas")).toHaveCSS("opacity", "1");
     await capture(page, "Portada", width);
-    const pause = page.getByRole("button", { name: "Pausar animación" });
-    if (phone) await pause.tap();
-    else await pause.click();
+    await expect(
+      page.getByRole("button", { name: "Pausar animación" }),
+    ).toHaveCount(0);
+    await expect(page.locator(".flightTools button")).toHaveCount(1);
     const names = ["Lentes Nova", "Audífonos Pulse", "Audífonos Bloom"];
     for (const [t, i] of [
       [0.245, 0],
@@ -60,7 +61,7 @@ for (const width of [390, 1440]) {
       });
       await capture(page, names[i].split(" ")[1], width);
     }
-    // The clock is paused. Only scroll can change the model in this crop.
+    // Compare the scene before and after a partial scroll.
     const crop = {
       x: phone ? 115 : 835,
       y: phone ? 164 : 340,
@@ -154,13 +155,13 @@ test("Controles de portada y acceso a productos en vertical y horizontal", async
       );
       const base = t === 0 ? ".caption" : ".spotlight";
       const pager = await page.locator(base + " .pager").boundingBox();
-      const pause = await page.locator(".flightTools").boundingBox();
+      const next = await page.locator(".flightTools").boundingBox();
       const buttons = await page
         .locator(base + " .campaignActions button:last-child")
         .boundingBox();
       expect(buttons!.x + buttons!.width, width + "cta").toBeLessThan(width);
       expect(pager!.x + pager!.width, width + "pager").toBeLessThanOrEqual(
-        pause!.x + 1,
+        next!.x + 1,
       );
       if (t && process.env.VYRA_QA) await capture(page, "Ancho", width);
     }
