@@ -1,6 +1,30 @@
 # Auditoría del desplazamiento de VYRA
 
-La portada y los productos 3D avanzan de a una vista cuando caben en el alto disponible. La cabecera está incluida en esa medida. Desde las categorías, la rueda y el gesto táctil recorren la tienda libremente.
+El recorrido tiene tres vistas. Inicio, Pulse y Bloom avanzan de a una pantalla cuando caben en el alto disponible. La cabecera está incluida en esa medida. Desde las categorías, la rueda y el gesto táctil recorren la tienda libremente.
+
+## Auditoría táctil del 28 de diciembre de 2026
+
+Se comparó la compilación local de `719721f` con la versión de tres vistas en Chrome con emulación táctil. Antes, el dedo debía recorrer 32 px y la transición suave del navegador podía descartar el siguiente gesto. Ahora, el movimiento empieza al superar 18 px verticales y comparte con la rueda una animación de 185 ms. Se procesa un avance por contacto, incluido un arrastre largo. Si se interrumpe brevemente el contacto, se filtra la repetición en el mismo sentido durante los primeros 120 ms de la transición. Es posible invertir el sentido de inmediato.
+
+| Pantalla emulada | Primer movimiento antes → ahora | Vista completa antes → ahora | Posiciones actuales de inicio, Pulse, Bloom y categorías |
+| --- | --- | --- | --- |
+| 320 × 568 | 133 → 50 ms | 431 → 250 ms | 0, 507, 1.014 y 1.521 px |
+| 390 × 844 | 135 → 50 ms | 498 → 249 ms | 0, 783, 1.566 y 2.349 px |
+| 430 × 932 | 134 → 49 ms | 532 → 249 ms | 0, 871, 1.742 y 2.613 px |
+
+Los tiempos corresponden a una pasada por tamaño con un deslizamiento de 120 px en cinco movimientos. Se cuentan desde el contacto hasta el primer y el último evento de desplazamiento. Incluyen el tiempo de reconocimiento del gesto y el procesamiento del navegador. El primer destino anterior era Nova y el actual es Pulse. Los valores pueden variar según el equipo.
+
+- En los tres tamaños, el gesto de 25 px que antes se perdía llegó a Pulse. Con tres deslizamientos separados por unos 250 ms se llegó a categorías. Se comprobaron las posiciones intermedias y el regreso a la portada.
+- En 390 × 844, un arrastre de 114 px desde categorías movió la tienda libremente 99 px. La inercia de vuelta desde el catálogo se detuvo a 1 px de categorías. El siguiente gesto lleva a Bloom.
+- Se cambió el alto de 844 a 790 px en mitad del regreso. Antes se sobrepasaban las categorías y se llegaba a Pulse. Tras conservar el límite del catálogo, la página quedó a 1 px del destino. Al restaurar el alto en mitad de otro giro se mantuvo la vista solicitada.
+- En WebKit con el perfil de iPhone 13 se verificó el controlador con eventos sintéticos y seis cambios de vista. La superficie disponible era de 390 × 664. La inercia nativa se probó en Chrome. Falta contrastar los resultados en teléfonos físicos.
+- Se mantuvo Nova en la portada, en el catálogo y en el estudio. Las tres campañas horizontales comparten el mismo recorrido vertical. Las mediciones históricas de abajo corresponden a la versión que tenía una pantalla adicional para Nova.
+
+### Comportamiento bajo carga
+
+Las pruebas táctiles conservaron un avance por contacto incluso con dos sesiones de Chrome activas. En una ejecución con mayor carga, seis casos de rueda fallaron de forma intermitente. Se repitió la medición con una y dos pestañas. En las dos pestañas, una serie sintética programada cada 85 ms llegó a registrar intervalos de 168 y 185 ms, mayores que los 120 ms usados para distinguir giros. Eso bastó para avanzar dos vistas. Una ráfaga con tiempos de entrada definidos desde Chrome avanzó solo una. La rueda conserva su umbral para seguir aceptando giros rápidos independientes. Queda pendiente contrastar este límite con un mouse físico bajo carga.
+
+En la última ejecución local pasaron 70 de 73 casos en paralelo, incluidos todos los táctiles. Al ejecutar por separado las tres pruebas restantes de rueda, las tres pasaron sin modificar los intervalos. Se verificaron también los tipos, ESLint y la compilación de producción.
 
 ## Respuesta a giros rápidos del 28 de diciembre de 2026
 
@@ -66,14 +90,14 @@ La rueda, el tacto, las teclas y las flechas internas comparten destino. Al regr
 - Al cambiar el tamaño de la ventana, la página recalcula la posición del producto o conserva la distancia recorrida en la tienda.
 - La rueda inicia el cambio al recibir el giro. La animación tiene un límite programado de 185 ms y admite un nuevo giro independiente durante el recorrido. Los impulsos separados por menos de 120 ms se agrupan y se filtra la pérdida progresiva de fuerza de la rueda. El siguiente giro puede cambiar el destino de inmediato. No se guardan avances en cola. El catálogo mantiene el desplazamiento libre.
 - Durante las vistas de una pantalla, el navegador conserva el zoom con dos dedos y la tienda controla el avance vertical. Con la imagen ampliada se recupera el desplazamiento nativo. Al retirar un botón durante la transición se libera el gesto pendiente.
-- Se retiró el suavizado global de Lenis. El navegador gestiona el desplazamiento de las secciones largas. Los botones, el teclado y el tacto conservan el desplazamiento suave del navegador cuando la configuración de accesibilidad lo permite.
+- Se retiró el suavizado global de Lenis. El navegador gestiona el desplazamiento de las secciones largas. Los botones y el teclado conservan el desplazamiento suave del navegador cuando la configuración de accesibilidad lo permite. El dedo usa la misma transición que la rueda.
 
 ## Cómo comprobarlo
 
 1. Desde la portada, bajar una vista por gesto hasta llegar a las categorías. Comprobar que la cabecera y los controles se ven completos.
 2. Avanzar un poco dentro de la tienda y soltar la rueda. La posición debe mantenerse. Subir hasta categorías y volver a los productos.
-3. Invertir el sentido a mitad del primer cambio. Girar el celular con Nova visible.
-4. Desde arriba, girar rápido la rueda durante dos segundos sin parar y soltarla. Nova debe quedarse en pantalla. Tras una pausa, otro giro lleva a Pulse.
+3. Invertir el sentido a mitad del primer cambio. Girar el celular con Pulse visible.
+4. Desde arriba, girar rápido la rueda durante dos segundos sin parar y soltarla. Pulse debe quedarse en pantalla. Otro giro independiente lleva a Bloom.
 5. Reducir la altura por debajo del contenido y recorrer la portada hasta sus botones. Al recuperar suficiente espacio, se reactivan los cambios de vista.
 
 Las pruebas de regresión están en [tests/scroll.spec.ts](tests/scroll.spec.ts), [tests/audit.spec.ts](tests/audit.spec.ts) y [tests/pages.spec.ts](tests/pages.spec.ts). Se ejecutan junto con las demás pruebas mediante `npm run build` y `npm test`. Las pruebas de rueda sostenida e impulsos retrasados usan eventos sintéticos. Las pruebas táctiles usan emulación de Chrome.
