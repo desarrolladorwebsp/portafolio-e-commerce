@@ -47,7 +47,7 @@ test("La rueda continua ocupa una vista hasta que se detiene", async ({
   await page.mouse.wheel(0, 120);
   await expect(page.locator(".runway")).toHaveAttribute("data-chapter", "1");
 });
-test("Los impulsos de la rueda durante la pausa no quedan en cola", async ({
+test("Los impulsos de una ráfaga que dura más que la transición no quedan en cola", async ({
   page,
 }) => {
   await start(page);
@@ -57,8 +57,11 @@ test("Los impulsos de la rueda durante la pausa no quedan en cola", async ({
         new WheelEvent("wheel", { deltaY, cancelable: true }),
       );
     spin(110);
-    // A delayed second peak inside the shorter pause is still one spin.
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    // The last peak arrives after landing, without a break in the spin.
+    for (const delta of [170, 120, 90, 60]) {
+      await new Promise((resolve) => setTimeout(resolve, 62));
+      spin(delta);
+    }
     spin(540);
     spin(130);
   });

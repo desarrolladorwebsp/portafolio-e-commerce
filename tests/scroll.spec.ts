@@ -65,18 +65,46 @@ test("La inercia decreciente de más de un segundo no avanza otra vista", async 
   await stopped(page, pulse);
 });
 
-test("Un segundo giro decidido funciona al segundo aunque haya habido impulsos intermedios", async ({
+test("Cuatro giros independientes a ritmo de lectura llegan a categorías y vuelven", async ({
+  page,
+}) => {
+  const points = await start(page);
+  await expect(page.locator(".runway")).toHaveAttribute("data-live", "true", {
+    timeout: 12000,
+  });
+  for (const d of [1, -1]) {
+    for (let i = 1; i <= 4; i++) {
+      await page.mouse.wheel(0, d * (i % 2 ? 110 : 98));
+      await page.waitForTimeout(255);
+      const destination = points[d > 0 ? i : 4 - i];
+      expect(
+        Math.abs((await page.evaluate(() => scrollY)) - destination),
+      ).toBeLessThan(3);
+    }
+  }
+});
+
+test("Dos giros breves pueden enlazarse antes de terminar la animación", async ({
   page,
 }) => {
   const [, , pulse] = await start(page);
-  for (let i = 0; i < 5; i++) {
-    await page.mouse.wheel(0, 100);
-    if (i < 4) await page.waitForTimeout(270);
-  }
-  await page.waitForTimeout(800);
-  console.log("ritmo", await page.evaluate(() => scrollY), pulse);
+  await page.mouse.wheel(0, 3);
+  await page.waitForTimeout(155);
+  await page.mouse.wheel(0, 3);
   await stopped(page, pulse);
 });
+
+test("Una ráfaga nueva tras una pausa corta cambia exactamente una vista", async ({
+  page,
+}) => {
+  const [, , pulse] = await start(page);
+  for (let i = 0; i < 2; i++) {
+    for (const delta of [120, 110, 80, 35, 9]) await page.mouse.wheel(0, delta);
+    if (i === 0) await page.waitForTimeout(180);
+  }
+  await stopped(page, pulse);
+});
+
 test("Un gesto diagonal no desplaza verticalmente la portada", async ({
   page,
 }) => {
@@ -104,6 +132,24 @@ test("La inercia desde la tienda se detiene en categorías antes de volver a Blo
   await page.mouse.wheel(0, -120);
   await stopped(page, bloom);
 });
+test("La inercia al volver a categorías se filtra incluso después del aterrizaje", async ({
+  page,
+}) => {
+  const [, , , bloom, store] = await start(page);
+  await page.evaluate((y) => scrollTo(0, y), store + 260);
+  await page.evaluate(async () => {
+    for (const deltaY of [-440, -280, -155, -86]) {
+      window.dispatchEvent(
+        new WheelEvent("wheel", { deltaY, cancelable: true }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 220));
+    }
+  });
+  await stopped(page, store);
+  await page.mouse.wheel(0, -120);
+  await stopped(page, bloom);
+});
+
 test("Un movimiento nuevo al llegar a categorías mantiene la tienda libre", async ({
   page,
 }) => {
