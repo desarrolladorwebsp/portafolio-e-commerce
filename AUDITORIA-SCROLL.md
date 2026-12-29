@@ -2,7 +2,21 @@
 
 La portada y los productos 3D avanzan de a una vista cuando caben en el alto disponible. La cabecera está incluida en esa medida. Desde las categorías, la rueda y el gesto táctil recorren la tienda libremente.
 
-## Ajuste de la rueda del 28 de diciembre de 2026
+## Respuesta a giros rápidos del 28 de diciembre de 2026
+
+Al comparar la versión publicada `8950efc` y la corrección local en Chrome a 1440 × 900, el problema aparecía al girar de nuevo mientras cambiaba la vista. La transición nativa tardaba entre 466 y 553 ms en terminar en una prueba con giros espaciados. Los filtros adicionales de 350 y 800 ms descartaban giros independientes. Estas mediciones incluyen el tiempo de procesamiento de Chrome y pueden variar según el equipo.
+
+| Desde la portada | Versión 8950efc | Corrección |
+| --- | --- | --- |
+| Cuatro giros de 100 px con unos 260 ms de separación | Nova | Categorías |
+| Cuatro giros de 100 px con unos 185 ms de separación | Nova | Categorías |
+| Dos giros de 3 px separados por unos 430 ms | Portada | Pulse |
+| Una ráfaga rápida de nueve impulsos | Nova | Nova |
+| Dos ráfagas con unos 240 ms entre ellas | Nova | Pulse |
+
+Se usaron eventos de rueda en Chrome y pruebas de regresión. Para repetir con un mouse físico, dar cuatro giros separados por aproximadamente un cuarto de segundo y volver con cuatro giros en sentido contrario. Comprobar también que una sola ráfaga larga desde la portada termina en Nova.
+
+## Primer ajuste de la rueda del 28 de diciembre de 2026
 
 En Chrome a 1440 × 900 se compararon los mismos gestos antes y después de ajustar la pausa. Se usaron eventos de rueda de Chrome. Se superaron las 64 pruebas de la aplicación y se repitieron los dos casos nuevos en el servidor de desarrollo. La respuesta con un mouse físico queda pendiente de comprobación.
 
@@ -50,9 +64,9 @@ La rueda, el tacto, las teclas y las flechas internas comparten destino. Al regr
 
 - La condición que activa los gestos también activa la posición fija y el espacio que utiliza el recorrido 3D. Cuando la portada crece, se libera el contenido y la flecha lleva a categorías. Los productos siguen disponibles en el catálogo.
 - Al cambiar el tamaño de la ventana, la página recalcula la posición del producto o conserva la distancia recorrida en la tienda.
-- Un giro de la rueda solo avanza una vista, aunque genere impulsos durante varios segundos. Un giro independiente en la misma dirección se acepta a partir de 350 ms si se completó al menos el 95 % del recorrido. Los impulsos a menos de 160 ms entre sí se agrupan. En una serie de giros regulares separados entre 160 y 350 ms, el avance se limita a uno cada 800 ms. Si una ráfaga pierde fuerza, se filtran también impulsos separados por menos de 600 ms para cubrir retrasos durante la carga del 3D. No se encolan impulsos durante la pausa. El catálogo mantiene el desplazamiento libre.
+- La rueda inicia el cambio al recibir el giro. La animación tiene un límite programado de 185 ms y admite un nuevo giro independiente durante el recorrido. Los impulsos separados por menos de 120 ms se agrupan y se filtra la pérdida progresiva de fuerza de la rueda. El siguiente giro puede cambiar el destino de inmediato. No se guardan avances en cola. El catálogo mantiene el desplazamiento libre.
 - Durante las vistas de una pantalla, el navegador conserva el zoom con dos dedos y la tienda controla el avance vertical. Con la imagen ampliada se recupera el desplazamiento nativo. Al retirar un botón durante la transición se libera el gesto pendiente.
-- Se retiró el suavizado global de Lenis. El navegador gestiona el desplazamiento de las secciones largas. Las transiciones entre vistas y los botones usan el desplazamiento suave del navegador cuando la configuración de accesibilidad lo permite.
+- Se retiró el suavizado global de Lenis. El navegador gestiona el desplazamiento de las secciones largas. Los botones, el teclado y el tacto conservan el desplazamiento suave del navegador cuando la configuración de accesibilidad lo permite.
 
 ## Cómo comprobarlo
 
