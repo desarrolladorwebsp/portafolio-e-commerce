@@ -1,8 +1,11 @@
+import { Laser } from "./Laser";
+import { LightStage, initialSignals } from "./LightStage";
 import { Headphones } from "./Headphones";
 import { Glasses, Guard, Lifecycle } from "./Models";
 import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Group, MathUtils } from "three";
+import { Group, MathUtils, PerspectiveCamera } from "three";
+import { ProductFrame } from "./framing";
 import { useQuiet } from "./motion";
 type Rotation = { x: number; y: number; idle: number; moved: boolean };
 const lighting = [
@@ -14,6 +17,9 @@ type Props = {
   id: number;
   name: string;
   studio?: boolean;
+  spread?: number;
+  scan?: number;
+  preview?: boolean;
   spin?: boolean;
   light?: number;
   zoom?: number;
@@ -27,6 +33,8 @@ function Turntable({
   studio,
   zoom,
   tint,
+  spread,
+  scan,
   quiet,
   advance,
 }: {
@@ -34,14 +42,19 @@ function Turntable({
   studio: boolean;
   zoom: number;
   tint: string;
+  spread: number;
+  scan?: number;
   quiet: boolean;
   advance: (dt: number) => Rotation;
 }) {
   const obj = useRef<Group>(null);
   const viewport = useThree((s) => s.viewport);
   const start = useRef(0);
-  const level = useRef(1);
+  const [frame] = useState(() => new ProductFrame());
   const isGlasses = id === 3;
+  const bloom = studio && id === 5;
+  const separation = useRef(0);
+  const signals = useRef(initialSignals());
   const fit = studio
     ? Math.min(
         viewport.width / (isGlasses ? 5.18 : 4.75),
@@ -52,7 +65,7 @@ function Turntable({
   // A paused canvas needs a draw after the Fiber tree commits new controls.
   useLayoutEffect(() => {
     invalidateFrame();
-  }, [invalidateFrame, zoom, quiet, tint, fit]);
+  }, [invalidateFrame, zoom, quiet, tint, fit, spread, scan]);
   useFrame(({ invalidate }, delta) => {
     const dt = Math.min(delta, 0.05);
     const g = obj.current;
@@ -61,29 +74,67 @@ function Turntable({
     start.current =
       quiet || r.moved ? 1 : Math.min(1, start.current + dt * 1.3);
     const intro = (1 - start.current) ** 3;
-    const target = 1 + zoom * 0.15;
-    level.current = quiet
-      ? target
-      : MathUtils.damp(level.current, target, 11, dt);
+
+    signals.current.time = r.idle;
+    if (bloom) {
+      const goal = start.current < 0.44 ? 0 : spread;
+      separation.current = quiet
+        ? goal
+        : MathUtils.damp(separation.current, goal, 5, dt);
+      if (Math.abs(separation.current - goal) > 0.001) invalidate();
+      else separation.current = goal;
+    }
     const x = r.x - (isGlasses ? 0.155 : 0) + intro * 0.17,
-      y = r.y + intro * 0.92;
+      y = r.y + (bloom ? 0.22 + 0.43 * separation.current : 0) + intro * 0.92;
     g.rotation.x = quiet ? x : MathUtils.damp(g.rotation.x, x, 16, dt);
     g.rotation.y = quiet ? y : MathUtils.damp(g.rotation.y, y, 16, dt);
     g.rotation.z = isGlasses ? 0.18 : 0.04;
-    g.position.y = studio ? Math.sin(r.idle * 1.6) * 0.045 : 0.15;
-    g.scale.setScalar(fit * level.current * (1 - intro * 0.35));
     if (
       intro > 0 ||
-      Math.abs(g.rotation.x - x) +
-        Math.abs(g.rotation.y - y) +
-        Math.abs(level.current - target) >
-        0.0001
+      Math.abs(g.rotation.x - x) + Math.abs(g.rotation.y - y) > 0.0001
+    )
+      invalidate();
+  }, -2);
+
+  // After the headband, cushions and driver have moved for this frame.
+  useFrame(({ camera, size, invalidate }, dt) => {
+    const g = obj.current;
+    if (!g || !(camera instanceof PerspectiveCamera)) return;
+    const expandedFit = Math.min(viewport.width / 7.15, viewport.height / 5.05);
+    const scale = bloom
+      ? MathUtils.lerp(fit, expandedFit, separation.current)
+      : fit;
+    const lift = studio ? Math.sin(signals.current.time * 1.6) * 0.025 : 0.12;
+    if (
+      frame.fit(
+        g,
+        camera,
+        size.width,
+        size.height,
+        scale * (1 - (1 - start.current) ** 3 * 0.35),
+        zoom,
+        lift,
+        Math.min(dt, 0.06),
+        quiet,
+      )
     )
       invalidate();
   });
   return (
     <group ref={obj} rotation={[-0.05, -0.68, 0]}>
-      {isGlasses ? <Glasses tint={tint} /> : <Headphones pink={id === 5} />}
+      {isGlasses ? (
+        scan !== undefined && !quiet ? (
+          <Laser replay={scan} />
+        ) : (
+          <Glasses tint={tint} />
+        )
+      ) : (
+        <Headphones
+          pink={id === 5}
+          separation={bloom ? separation : undefined}
+        />
+      )}
+      {bloom && <LightStage effect="BLOOM" signals={signals} screen />}
     </group>
   );
 }
@@ -91,6 +142,9 @@ export default function Viewer({
   id,
   name,
   studio = false,
+  spread = 0,
+  scan,
+  preview = false,
   light = 2,
   spin = true,
   zoom = 0,
@@ -155,7 +209,8 @@ export default function Viewer({
     <div
       ref={container}
       className="model"
-      tabIndex={0}
+      tabIndex={preview ? -1 : 0}
+      inert={preview}
       role="group"
       aria-label={"Modelo 3D de " + name}
       onKeyDown={(e) => {
@@ -230,7 +285,7 @@ export default function Viewer({
             />
             <directionalLight
               position={[4, 2, -3]}
-              color={fill}
+              color={studio && id === 5 && light === 0 ? "#ffb677" : fill}
               intensity={studio ? 9 : 2}
             />
             <directionalLight
@@ -245,6 +300,8 @@ export default function Viewer({
               quiet={quiet}
               zoom={zoom}
               tint={key}
+              spread={spread}
+              scan={scan}
               advance={(dt) => {
                 const r = rotation.current;
                 if (!paused.current && visible.current && !quiet && spin) {
@@ -252,7 +309,8 @@ export default function Viewer({
                   r.idle += dt;
                   // Sweep the front of the product. Preserve the user's chosen angle on resume.
                   r.y +=
-                    0.3 * (Math.sin(r.idle * 0.78) - Math.sin(last * 0.78));
+                    (studio && id === 5 ? 0.135 : 0.3) *
+                    (Math.sin(r.idle * 0.78) - Math.sin(last * 0.78));
                   r.x +=
                     0.085 * (Math.sin(r.idle * 1.1) - Math.sin(last * 1.1));
                   redraw.current();

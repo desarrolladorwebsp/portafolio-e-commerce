@@ -1,7 +1,15 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Studio, { Viewer } from "./Studio";
-import { X, ArrowUpRight, Box, ShoppingBag, ArrowLeft } from "lucide-react";
+import { useQuiet } from "./motion";
+import {
+  X,
+  ScanLine,
+  ArrowUpRight,
+  Box,
+  ShoppingBag,
+  ArrowLeft,
+} from "lucide-react";
 import {
   studioProducts,
   products,
@@ -36,30 +44,49 @@ type Props = {
 };
 function Detail({ item, added }: { item: Product; added: () => void }) {
   const [size, setSize] = useState("");
-  const [view, setView] = useState(false);
+  const [mode, setMode] = useState<"initial" | "interactive" | "photo">(
+    "initial",
+  );
+  const [replay, repeat] = useState(0);
+  const quiet = useQuiet();
+  const view = mode === "interactive";
+  const scan = item.id === 3 && !quiet && mode !== "photo";
   const [failed, fail] = useState(false);
   const add = useShop((s) => s.add);
   return (
     <>
-      <div className="preview">
-        {view ? (
+      <div className="preview" data-scan={scan}>
+        {view || scan ? (
           <Viewer
             id={item.id}
             name={item.name}
+            spin={view}
+            preview={!view}
+            scan={scan ? replay : undefined}
             onFailure={() => {
               fail(true);
-              setView(false);
+              setMode("photo");
             }}
           />
         ) : (
           <Image src={photo(item)} alt={item.name} width={438} height={439} />
         )}
         <Like item={item} />
+        {scan && (
+          <button
+            className="rescan icon"
+            title="Repetir barrido"
+            aria-label="Repetir barrido"
+            onClick={() => repeat((n) => n + 1)}
+          >
+            <ScanLine size={21} />
+          </button>
+        )}
         {!failed && studioProducts.includes(item.id) && (
           <button
             className="view"
             aria-pressed={view}
-            onClick={() => setView(!view)}
+            onClick={() => setMode(view ? "photo" : "interactive")}
           >
             <Box size={18} />
             {view ? "Ver foto" : "Ver en 3D"}
@@ -147,7 +174,6 @@ export function Drawer({ panel, id, show, close, go, open }: Props) {
   return (
     <dialog
       className={panel === "studio" ? "studioDialog" : undefined}
-      data-lenis-prevent
       aria-label={titles[panel]}
       ref={dialog}
       onCancel={(e) => {

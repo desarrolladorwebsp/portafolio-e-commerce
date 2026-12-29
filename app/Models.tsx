@@ -7,6 +7,7 @@ import {
   Color,
   Vector3,
   DoubleSide,
+  BackSide,
 } from "three";
 function shield() {
   const data = [],
@@ -38,7 +39,20 @@ function shield() {
   geometry.setAttribute("position", new Float32BufferAttribute(data, 3));
   geometry.setIndex(tris);
   geometry.computeVertexNormals();
-  return { geometry, rim, nose, edge };
+  // Connect the two shield faces along the perimeter, including the nose cut.
+  const contour = [...rim, ...edge.slice().reverse(), rim[0]];
+  const bevel = new BufferGeometry();
+  const sides: number[] = [],
+    faces: number[] = [];
+  contour.forEach(({ x, y, z }, i) => {
+    sides.push(x, y, z, x, y, z - 0.046);
+    const j = i * 2;
+    if (i) faces.push(j - 2, j - 1, j, j, j - 1, j + 1);
+  });
+  bevel.setAttribute("position", new Float32BufferAttribute(sides, 3));
+  bevel.setIndex(faces);
+  bevel.computeVertexNormals();
+  return { geometry, bevel, rim, nose, edge };
 }
 const vertex = `
 varying vec3 n;
@@ -95,6 +109,26 @@ col+=wash*(.06*gloss+.56*pow(max(0.,1.-abs(dot(normalize(eye),normalize(n)))),3.
 gl_FragColor=vec4(col,1.);
 #include <colorspace_fragment>
 }`;
+// A smoked inner coating with a narrow cool rim and soft studio reflections.
+const lining = `
+uniform vec3 wash;
+varying vec3 n;
+varying vec3 eye;
+varying vec3 local;
+void main(){
+  vec3 v=normalize(eye);
+  vec3 N=-normalize(n);
+  vec3 r=reflect(-v,N);
+  float fresnel=pow(1.-clamp(dot(v,N),0.,1.),3.);
+  float strip=exp(-15.*abs(r.x+.22*r.y-.18));
+  float sky=smoothstep(-.22,.58,r.y+.32*local.y);
+  float softbox=smoothstep(.44,.48,-r.x+r.y*.28)*(1.-smoothstep(.5,.72,-r.x+r.y*.28));
+  vec3 base=mix(vec3(.006,.009,.017),vec3(.052,.085,.138),sky);
+  vec3 col=base+vec3(.15,.18,.21)*strip+(.012+.065*softbox)*wash;
+  col+=fresnel*(vec3(.12,.16,.23)+.15*wash);
+  gl_FragColor=vec4(col,.8+.2*fresnel);
+  #include <colorspace_fragment>
+}`;
 function Trim({ path, radius }: { path: Vector3[]; radius: number }) {
   const curve = useMemo(() => new CatmullRomCurve3(path), [path]);
   return (
@@ -109,7 +143,7 @@ export function Glasses({ tint }: { tint: string }) {
     () => ({ wash: { value: new Color(tint) } }),
     [tint],
   );
-  const { geometry, rim, nose, edge } = useMemo(() => shield(), []);
+  const { geometry, bevel, rim, nose, edge } = useMemo(() => shield(), []);
 
   const arms = useMemo(
     () =>
@@ -129,6 +163,22 @@ export function Glasses({ tint }: { tint: string }) {
           uniforms={uniforms}
           vertexShader={vertex}
           fragmentShader={fragment}
+        />
+      </mesh>
+      <mesh geometry={geometry} position-z={-0.046}>
+        <shaderMaterial
+          uniforms={uniforms}
+          vertexShader={vertex}
+          fragmentShader={lining}
+          transparent
+          side={BackSide}
+        />
+      </mesh>
+      <mesh geometry={bevel}>
+        <meshStandardMaterial
+          color="#54495a"
+          metalness={0.6}
+          roughness={0.23}
           side={DoubleSide}
         />
       </mesh>
@@ -150,6 +200,27 @@ export function Glasses({ tint }: { tint: string }) {
               metalness={0.32}
             />
           </mesh>
+          <group
+            position={[(i === 0 ? -1 : 1) * 1.769, 0.409, 0.315]}
+            rotation-z={Math.PI / 2}
+          >
+            <mesh>
+              <cylinderGeometry args={[0.065, 0.065, 0.032, 24]} />
+              <meshStandardMaterial
+                color="#9296a4"
+                metalness={0.68}
+                roughness={0.32}
+              />
+            </mesh>
+            <mesh>
+              <cylinderGeometry args={[0.033, 0.033, 0.037, 20]} />
+              <meshStandardMaterial
+                color="#1c1c25"
+                metalness={0.36}
+                roughness={0.34}
+              />
+            </mesh>
+          </group>
           <mesh position={[i === 0 ? -1.49 : 1.49, -0.14, -1.93]}>
             <sphereGeometry args={[0.094, 24, 18]} />
             <meshStandardMaterial color="#252331" />

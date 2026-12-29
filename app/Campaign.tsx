@@ -5,8 +5,7 @@ import { useRunway } from "./useRunway";
 import { orderFor, stops } from "./sequence";
 import {
   ChevronsDown,
-  Pause,
-  Play,
+  AudioLines,
   Box,
   ArrowLeft,
   ArrowRight,
@@ -16,7 +15,8 @@ import Image from "next/image";
 import gsap from "gsap";
 import { useQuiet } from "./motion";
 import { motion, AnimatePresence } from "motion/react";
-import { categories, campaigns, product, money, type Filter } from "./data";
+import { OrbitalGallery } from "./OrbitalGallery";
+import { campaigns, product, photo, money, type Filter } from "./data";
 
 const Flight = dynamic(() => import("./Flight"), { ssr: false });
 type Props = {
@@ -41,24 +41,30 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
     head,
     enabled,
     live,
+    paged,
     chapter,
-    paused,
-    pause,
+    showStill,
     ready,
     fail,
     offset,
-    skip,
   } = useRunway(reduced, obscured);
-  usePageTurns(live, obscured, track, pin, scrollTo);
-  const shop = (filter: Filter) => {
-    skip();
-    go(filter);
-  };
+  const turnTo = usePageTurns(paged, obscured, track, pin, scrollTo);
+
   const focused = chapter >= 0;
   const order = orderFor(index);
   const feature = product(order[Math.max(chapter, 0)]);
   const [kind, title] = feature.name.split(" ");
-  const seek = (i: number) => scrollTo(offset(i < 0 ? 0 : stops[i]));
+  const seek = (i: number) => {
+    if (!paged) {
+      showStill(i);
+      if (i < 0)
+        requestAnimationFrame(() =>
+          root.current
+            ?.querySelector<HTMLButtonElement>(".hotspot")
+            ?.focus({ preventScroll: true }),
+        );
+    } else turnTo(i + 1);
+  };
   const move = (d: number) => {
     if (!d) return;
     if (focused) {
@@ -121,6 +127,7 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
         ref={track}
         className="runway"
         data-live={live}
+        data-interactive={enabled || undefined}
         data-chapter={chapter}
       >
         <div className="pinned" ref={pin}>
@@ -128,7 +135,9 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
             ref={root}
             aria-label="Campañas"
             aria-roledescription="carrusel"
+            data-still={(!live && focused) || undefined}
             data-index={index}
+            data-product={focused ? feature.id : undefined}
             className="campaign"
             onTouchStart={(e) => {
               touch.current =
@@ -140,7 +149,7 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
               touch.current = null;
             }}
             onTouchEnd={(e) => {
-              if (!touch.current) return;
+              if (!touch.current || e.defaultPrevented) return;
               const [x, y] = touch.current,
                 dx = e.changedTouches[0].clientX - x,
                 dy = e.changedTouches[0].clientY - y;
@@ -216,9 +225,14 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
                 </span>
               </button>
             </div>
+            {!live && focused && (
+              <div className="productStill" aria-hidden>
+                <Image src={photo(feature)} width={438} height={439} alt="" />
+              </div>
+            )}
             {enabled && (
               <div aria-hidden className="flightCanvas">
-                <Flight {...{ head, index, paused, ready, fail }} />
+                <Flight {...{ head, index, ready, fail }} />
               </div>
             )}
             <div className="caption" inert={focused}>
@@ -245,7 +259,7 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
                 </h1>
                 <p>{slide.text}</p>
                 <div className="campaignActions">
-                  <button className="cta" onClick={() => shop(slide.filter)}>
+                  <button className="cta" onClick={() => go(slide.filter)}>
                     {slide.action}
                     <ArrowRight />
                   </button>
@@ -278,6 +292,21 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
                 <span>03</span>
               </div>
             </div>
+            {live && focused && feature.id === 1 && (
+              <button
+                type="button"
+                className="pulseTrigger"
+                aria-label="Activar onda visual"
+                onClick={() => {
+                  head.current.updates.dispatchEvent(new Event("pulse"));
+                }}
+              >
+                <span>
+                  <AudioLines size={18} />
+                  Activar onda
+                </span>
+              </button>
+            )}
             {focused && (
               <div className="spotlight">
                 <div className="spec" key={feature.id}>
@@ -290,9 +319,15 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
                   <button className="cta" onClick={() => open(feature.id)}>
                     Ver producto <ArrowUpRight />
                   </button>
-                  <button className="enterStudio" onClick={() => go("Todos")}>
-                    Ver tienda <ArrowRight />
-                  </button>
+                  {feature.id === 5 ? (
+                    <button className="enterStudio" onClick={() => studio(5)}>
+                      <Box /> Despiece 3D
+                    </button>
+                  ) : (
+                    <button className="enterStudio" onClick={() => go("Todos")}>
+                      Ver tienda <ArrowRight />
+                    </button>
+                  )}
                 </div>
                 <div className="pager flex items-center">
                   <button
@@ -329,22 +364,16 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
               <div className="flightTools">
                 <button
                   aria-label={
-                    paused ? "Reanudar animación" : "Pausar animación"
-                  }
-                  onClick={() => pause(!paused)}
-                >
-                  {paused ? <Play size={18} /> : <Pause size={18} />}
-                </button>
-                <button
-                  aria-label={
-                    focused
-                      ? "Continuar hacia abajo"
-                      : "Descubrir productos en 3D"
+                    !paged
+                      ? "Ir a categorías"
+                      : focused
+                        ? "Continuar hacia abajo"
+                        : "Descubrir productos en 3D"
                   }
                   onClick={() =>
-                    chapter === 2
-                      ? scrollTo(offset(1) + pin.current!.offsetHeight)
-                      : seek(chapter + 1)
+                    paged
+                      ? turnTo(chapter + 2)
+                      : scrollTo(offset(1) + pin.current!.offsetHeight)
                   }
                 >
                   <ChevronsDown />
@@ -354,45 +383,7 @@ export function Campaign({ go, open, studio, obscured, scrollTo }: Props) {
           </section>
         </div>
       </div>
-      <section className="tiles" aria-label="Categorías">
-        {categories.map((c, i) => (
-          <motion.button
-            key={c}
-            onClick={() => shop(c)}
-
-            onPointerMove={(e) => {
-              if (reduced || e.pointerType === "touch") return;
-              const t = e.currentTarget,
-                r = t.getBoundingClientRect();
-              gsap.to(t, {
-                rotateY: 12 * ((e.clientX - r.left) / r.width - 0.5),
-                rotateX: -12 * ((e.clientY - r.top) / r.height - 0.5),
-                duration: 0.35,
-                transformPerspective: 700,
-                overwrite: "auto",
-              });
-            }}
-            onPointerLeave={(e) =>
-              !reduced &&
-              gsap.to(e.currentTarget, {
-                rotateX: 0,
-                rotateY: 0,
-                duration: 0.5,
-                overwrite: "auto",
-              })
-            }
-          >
-            <Image
-              src={"/images/tiles" + i + ".webp"}
-              alt=""
-              width={764}
-              height={508}
-            />
-            <span>{c}</span>
-            <ArrowUpRight />
-          </motion.button>
-        ))}
-      </section>
+      <OrbitalGallery shop={go} />
     </>
   );
 }

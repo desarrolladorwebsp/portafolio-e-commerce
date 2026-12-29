@@ -15,8 +15,16 @@ export type Playhead = {
   portrait: boolean;
   titleY: number;
   freeHeight: number;
+  textEdge: number;
+  pulseFloor: number;
   px: number;
   py: number;
   active: boolean;
   updates: EventTarget;
+};
+
+// Pause at both ends so the assembled product and its parts can be read.
+export const bloomSpread = (seconds: number) => {
+  const t = seconds % 7.5;
+  return smooth(0.5, 2.6, t) * (1 - smooth(4.35, 6.4, t));
 };

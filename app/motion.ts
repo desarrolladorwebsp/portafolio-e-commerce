@@ -6,10 +6,9 @@ function subscribe(notify: () => void) {
   media.addEventListener("change", notify);
   return () => media.removeEventListener("change", notify);
 }
+export function prefersReducedMotion() {
+  return window.matchMedia(query).matches;
+}
 export function useQuiet() {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => true,
-  );
+  return useSyncExternalStore(subscribe, prefersReducedMotion, () => true);
 }
