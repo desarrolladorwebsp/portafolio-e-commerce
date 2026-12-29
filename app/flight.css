@@ -59,7 +59,7 @@
   left: var(--pad);
   top: 50%;
   translate: 0 -50%;
-  animation: specIn 0.32s ease-out both;
+  animation: specIn 0.15s ease-out both;
 }
 .spotlight h2 {
   font-size: 6.9vw;
@@ -92,7 +92,7 @@
   font-size: clamp(16px, 1.45vw, 28px);
 }
 .spec {
-  animation: specIn 0.28s ease-out both;
+  animation: specIn 0.13s ease-out both;
 }
 @keyframes specIn {
   from {
