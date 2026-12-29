@@ -342,10 +342,10 @@ body:has(dialog[open]) :is(.dust i, .point) {
 @media (max-aspect-ratio: 1/1), (max-width: 700px) and (orientation: portrait) {
   .showroom {
     --edge: 5vw;
-    min-height: 610px;
+    min-height: min(100dvh, 510px);
     padding-top: env(safe-area-inset-top);
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-    grid-template-rows: 9.5% minmax(0, 1fr) 19%;
+    grid-template-rows: max(48px, 9.5%) minmax(148px, 1fr) max(104px, 19%);
   }
   .studioTop img {
     width: 25vw;
@@ -449,7 +449,10 @@ body:has(dialog[open]) :is(.dust i, .point) {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .showroom {
-    min-height: 340px;
+    min-height: 310px;
+    padding-left: max(var(--edge), env(safe-area-inset-left));
+    padding-right: max(var(--edge), env(safe-area-inset-right));
+    padding-bottom: env(safe-area-inset-bottom);
     grid-template-rows: 15% 1fr 19%;
   }
   .models button {
@@ -584,12 +587,6 @@ body:has(dialog[open]) :is(.dust i, .point) {
       scale: 0.73;
     }
   }
-  .tiles button:active {
-    scale: 0.97;
-  }
-  .tiles button {
-    transition: scale 0.2s;
-  }
   .like[aria-pressed="true"] svg {
     animation: heart 0.37s both;
   }
@@ -636,7 +633,6 @@ body:has(dialog[open]) :is(.dust i, .point) {
     }
   }
   @supports (animation-timeline: view()) {
-    .tiles button,
     .collection article {
       animation: shelf both linear;
       animation-timeline: view();
@@ -690,5 +686,116 @@ body:has(dialog[open]) :is(.dust i, .point) {
   .studioInfo .cta {
     font-size: 12px;
     padding: 0 0.9em;
+  }
+}
+
+.preview[data-scan="true"] {
+  background: radial-gradient(ellipse, #063532, #010b0d 70%);
+  color: white;
+}
+.preview[data-scan="true"] .model[inert] {
+  pointer-events: none;
+  touch-action: pan-y pinch-zoom;
+}
+.preview[data-scan="true"] .view {
+  border: 1px solid #7de3cf77;
+  background: #061417e6;
+}
+.rescan {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: #7dffdf;
+}
+.showroom[data-product="5"] .environment {
+  background: radial-gradient(
+    ellipse 57% 60% at 67% 47%,
+    #79214c,
+    #24081d 62%,
+    #06030b
+  );
+}
+.showroom[data-product="5"] .studioInfo strong {
+  background-image: linear-gradient(100deg, #ff62b1, #ffca8a);
+}
+.showroom[data-product="5"] .dragHint {
+  left: 68%;
+  transform: translateX(-50%);
+}
+.assembly {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 15px;
+  border-radius: 40px;
+  background: #190a18e0;
+  border: 1px solid #ffffff4d;
+}
+.assembly button {
+  min-width: 8em;
+  min-height: 42px;
+  font-size: clamp(13px, 1.05vw, 19px);
+  font-weight: 700;
+}
+.assembly input[type="range"] {
+  width: clamp(105px, 15vw, 240px);
+  height: 42px;
+  accent-color: #ff65b4;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+@media (max-aspect-ratio: 1/1) {
+  .showroom[data-product="5"] .environment {
+    background: radial-gradient(
+      ellipse 85% 48% at 50% 45%,
+      #79214c,
+      #24081d 62%,
+      #06030b
+    );
+  }
+  .showroom[data-product="5"] .dragHint {
+    transform: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .showroom[data-product="5"] .scene {
+    height: 88%;
+  }
+  .assembly input[type="range"],
+  .assembly button {
+    min-height: 34px;
+    height: 34px;
+  }
+}
+
+.preview[data-scan="true"] .like:not([aria-pressed="true"]) {
+  color: white;
+}
+
+/* Give compact phones the controls first, then the remaining drawing area. */
+@media (orientation: portrait) and (max-height: 665px) {
+  .showroom {
+    grid-template-rows: 50px minmax(0, 1fr) 104px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    min-height: calc(
+      462px + env(safe-area-inset-top) + env(safe-area-inset-bottom)
+    );
+  }
+  .studioInfo {
+    padding: 1.2dvh 0;
+  }
+  .studioInfo h2 {
+    font-size: min(11.5vw, 6dvh);
+  }
+  .studioInfo .cta {
+    margin-top: 1dvh;
+    min-height: 44px;
+  }
+  .models button {
+    width: 44px;
+  }
+  .assembly {
+    max-width: 100%;
   }
 }

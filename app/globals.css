@@ -375,61 +375,6 @@ button.dash {
 .dash:hover:after {
   background: white;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.78vw;
-  padding: 1.1vw;
-}
-.tiles button {
-  position: relative;
-  isolation: isolate;
-  border-radius: 1.1vw;
-  overflow: hidden;
-  color: #050505;
-  text-align: left;
-  aspect-ratio: 1.58;
-}
-.tiles img {
-  position: absolute;
-  inset: 0;
-  object-fit: cover;
-  height: 100%;
-  width: 100%;
-  z-index: -1;
-  transition: transform 0.45s;
-}
-.tiles button:hover img {
-  transform: scale(1.045);
-}
-.tiles span {
-  position: absolute;
-  top: 12%;
-  left: 6%;
-  font-size: 3.25vw;
-  letter-spacing: -0.03em;
-}
-.tiles button:last-child span {
-  font-size: 3vw;
-}
-.tiles svg {
-  position: absolute;
-  left: 6%;
-  top: 46%;
-  width: 11%;
-  height: auto;
-  padding: 1.15%;
-  border: 2px solid;
-  border-radius: 50%;
-  transition:
-    background 0.25s,
-    color 0.25s;
-}
-.tiles button:hover svg {
-  background: black;
-  border-color: black;
-  color: white;
-}
 @media (max-width: 1000px) {
   nav {
     gap: 20px;
@@ -447,9 +392,6 @@ button.dash {
   }
   .caption {
     margin: 4vw 0 2vw var(--pad);
-  }
-  .tiles svg {
-    border-width: 1.5px;
   }
 }
 @media (max-width: 850px) {
@@ -566,23 +508,6 @@ button.dash {
   }
   button.dash {
     width: 8vw;
-  }
-  .tiles {
-    padding: 1.8vw;
-    gap: 1.8vw;
-    grid-template-columns: 1fr 1fr;
-  }
-  .tiles span {
-    font-size: 6.6vw;
-  }
-  .tiles button:last-child span {
-    font-size: 6vw;
-  }
-  .tiles button {
-    border-radius: 3vw;
-  }
-  .tiles svg {
-    width: 13%;
   }
 }
 @media (max-width: 360px) {
@@ -960,7 +885,7 @@ dialog::backdrop {
   text-align: left;
   justify-content: start;
 }
-input:not([type="radio"]) {
+input:not([type="radio"], [type="range"]) {
   display: block;
   background: #202023;
   border: 1px solid #56565a;

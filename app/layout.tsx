@@ -1,6 +1,5 @@
 import "@fontsource/anton/latin-400.css";
 import "@fontsource-variable/dm-sans";
-import "lenis/dist/lenis.css";
 import "./globals.css";
 import "./studio.css";
 import "./flight.css";

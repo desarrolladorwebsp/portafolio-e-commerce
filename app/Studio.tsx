@@ -27,6 +27,7 @@ type Props = { initial: number; close: () => void; added: () => void };
 export default function Studio({ initial, close, added }: Props) {
   const [id, choose] = useState(initial);
   const [light, lightUp] = useState(0);
+  const [spread, setSpread] = useState(100);
   const [zoom, setZoom] = useState(0);
   const [reset, resetView] = useState(0);
   const [spin, setSpin] = useState(true);
@@ -38,10 +39,11 @@ export default function Studio({ initial, close, added }: Props) {
   function select(i: number) {
     if (i === id) return;
     choose(i);
+    setSpread(100);
     setZoom(0);
   }
   return (
-    <div className="showroom" data-light={light}>
+    <div className="showroom" data-light={light} data-product={id}>
       <div className="environment" aria-hidden />
       <div className="studioTop">
         <div>
@@ -69,6 +71,7 @@ export default function Studio({ initial, close, added }: Props) {
               studio
               light={light}
               zoom={zoom}
+              spread={spread / 100}
               spin={spin && !reduced}
               reset={reset}
               stop={() => setSpin(false)}
@@ -100,6 +103,25 @@ export default function Studio({ initial, close, added }: Props) {
         <div className="dragHint">
           {failed ? (
             "Vista 3D no disponible. Mostrando foto."
+          ) : id === 5 ? (
+            <div className="assembly">
+              <button
+                type="button"
+                onClick={() => setSpread(spread === 0 ? 100 : 0)}
+              >
+                {spread === 0 ? "Separar piezas" : "Unir piezas"}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                aria-label="Separación de las piezas"
+                aria-valuetext={spread + " %"}
+                value={spread}
+                onChange={(e) => setSpread(Number(e.target.value))}
+              />
+            </div>
           ) : (
             <>
               <Rotate3d />
@@ -172,6 +194,7 @@ export default function Studio({ initial, close, added }: Props) {
                 title="Restablecer vista"
                 onClick={() => {
                   resetView((n) => n + 1);
+                  setSpread(0);
                   setZoom(0);
                   setSpin(false);
                 }}

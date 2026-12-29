@@ -1,27 +1,55 @@
-import { useEffect, useEffectEvent, type RefObject } from "react";
+import { useLayoutEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { stops } from "./sequence";
 
-// The final destination is the start of the freely scrolling store.
+// A clean break releases the wheel early. Closely spaced, steady notches
+// get a slower repeat rate. Continuous motion and fading tails never repeat.
+const WHEEL_PAUSE_MS = 350;
+const WHEEL_GAP_MS = 160;
+const BURST_PAUSE_MS = 800;
+const FADING_GAP_MS = 600;
+const EPS = 2;
+const STORE = stops.length + 1;
+
 export function usePageTurns(
-  live: boolean,
+  paged: boolean,
   obscured: boolean,
   track: RefObject<HTMLDivElement | null>,
   pin: RefObject<HTMLDivElement | null>,
   scrollTo: (top: number) => void,
 ) {
   const navigate = useEffectEvent(scrollTo);
-  useEffect(() => {
-    if (!live || obscured) return;
+  const select = useRef<((index: number) => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!paged || obscured) return;
     const el = track.current!,
       group = pin.current!,
       header = document.querySelector("header")!;
-    let target: number | null = null,
-      started = 0,
-      lastWheel = 0,
+    const stage = group.querySelector<HTMLElement>(".campaign")!;
+    let motion: { from: number; to: number } | null = null;
+    let wheelTurn: { direction: number; at: number } | null = null;
+    let lastWheel = -Infinity,
+      lastDistance = 0,
       accumulated = 0,
-      direction = 0,
       settle = 0;
-    let touch: { x: number; y: number; consumed: boolean } | null = null;
+    let touch: {
+      x: number;
+      y: number;
+      consumed: boolean;
+      node: Node | null;
+    } | null = null;
+    let returningFromStore = false;
+
+    function touchMode() {
+      stage.style.touchAction =
+        (window.visualViewport?.scale ?? 1) <= 1.01 ? "pinch-zoom" : "";
+    }
+    function allowed() {
+      return (
+        !document.querySelector("dialog[open]") &&
+        (window.visualViewport?.scale ?? 1) <= 1.01 &&
+        el.hasAttribute("data-paged")
+      );
+    }
     function positions() {
       const travel = el.offsetHeight - group.offsetHeight;
       const base =
@@ -32,36 +60,47 @@ export function usePageTurns(
         base + el.offsetHeight,
       ];
     }
-    function allowed() {
-      return (
-        !document.querySelector("dialog[open]") &&
-        (window.visualViewport?.scale ?? 1) <= 1.01 &&
-        group.offsetHeight <= innerHeight - header.offsetHeight + 3
+    function nearest(points: number[]) {
+      return points.reduce(
+        (best, y, i) =>
+          Math.abs(y - scrollY) < Math.abs(points[best] - scrollY) ? i : best,
+        0,
       );
     }
-    function busy() {
-      return (
-        target !== null &&
-        Math.abs(scrollY - target) > 2 &&
-        performance.now() - started < 1000
-      );
+    function resetWheel() {
+      wheelTurn = null;
+      accumulated = 0;
+      lastWheel = -Infinity;
+      lastDistance = 0;
     }
-    function destination(d: number, distance = 0) {
+    function interrupt() {
+      motion = null;
+      returningFromStore = false;
+      resetWheel();
+      clearTimeout(settle);
+    }
+    // Keep one destination across input types. While a page is moving,
+    // another forward impulse is consumed. A real reversal goes back to its source.
+    function turn(from: number, to: number, points: number[]) {
+      clearTimeout(settle);
+      returningFromStore = false;
+      motion =
+        from !== to && Math.abs(points[to] - scrollY) > EPS
+          ? { from, to }
+          : null;
+      navigate(points[to]);
+    }
+    select.current = (i) => {
       if (!allowed()) return;
       const points = positions();
-      const end = points[points.length - 1];
-      // A wheel event coming back from the free-scrolling grid may overshoot the entrance.
-      if (scrollY > end + 2)
-        return d < 0 && scrollY - distance <= end + 2 ? end : undefined;
-      if (scrollY < points[0] - 2) return;
-      return d > 0
-        ? points.find((v) => v > scrollY + 2)
-        : points.reverse().find((v) => v < scrollY - 2);
-    }
-    function turn(y: number) {
-      target = y;
-      started = performance.now();
-      navigate(y);
+      resetWheel();
+      turn(nearest(points), i, points);
+    };
+    function step(direction: number, points: number[]) {
+      const from = motion?.to ?? nearest(points);
+      if (motion && Math.sign(motion.to - motion.from) === direction) return;
+      const to = motion?.from ?? from + direction;
+      if (to >= 0 && to <= STORE) turn(from, to, points);
     }
     function wheel(e: WheelEvent) {
       if (
@@ -70,70 +109,131 @@ export function usePageTurns(
         e.metaKey ||
         e.shiftKey ||
         !e.deltaY ||
-        Math.abs(e.deltaX) > Math.abs(e.deltaY)
+        !allowed()
       )
         return;
-      const now = performance.now(),
-        d = Math.sign(e.deltaY);
-      const same = d === direction && now - lastWheel < 175;
-      if (!same) accumulated = 0;
-      direction = d;
-      lastWheel = now;
-      // Ignore the inertial tail of a trackpad flick, including at the store boundary.
-      if ((busy() || (same && accumulated === Infinity)) && allowed()) {
-        e.preventDefault();
-        return;
-      }
+      const d = Math.sign(e.deltaY);
       const distance =
         Math.abs(e.deltaY) *
         (e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : innerHeight);
-      const next = destination(d, distance);
-      if (next === undefined) return;
-      e.preventDefault();
-      accumulated += distance;
-      if (accumulated >= 7) {
-        accumulated = Infinity;
-        turn(next);
+      const points = positions(),
+        end = points[STORE],
+        y = scrollY;
+      const gap = e.timeStamp - lastWheel;
+      const age = wheelTurn ? e.timeStamp - wheelTurn.at : Infinity;
+      const same = wheelTurn?.direction === d;
+      const inBurst = wheelTurn && same && lastWheel > wheelTurn.at;
+      const fading = distance < lastDistance;
+      lastWheel = e.timeStamp;
+      lastDistance = distance;
+      if (y > end + EPS) {
+        // Keep normal wheel scrolling in the catalog. Stop only the impulse
+        // that would carry it back past the category landing.
+        if (returningFromStore && same && d < 0 && gap < WHEEL_PAUSE_MS) {
+          e.preventDefault();
+          return;
+        }
+        resetWheel();
+        returningFromStore = d < 0;
+        if (d < 0 && y - distance <= end + EPS) {
+          e.preventDefault();
+          navigate(end);
+          lastWheel = e.timeStamp;
+          lastDistance = distance;
+          wheelTurn = { direction: d, at: e.timeStamp };
+        }
+        return;
       }
+      returningFromStore = false;
+      const atStore = y >= end - EPS;
+      // Loading a 3D scene can stretch a gap inside a decaying spin.
+      // Extend the guard only for a weakening train, never a second notch.
+      const tail = inBurst && fading && gap < FADING_GAP_MS;
+      const repeating = inBurst && age < BURST_PAUSE_MS;
+      const coasting =
+        same &&
+        (gap < WHEEL_GAP_MS ||
+          tail ||
+          (gap < WHEEL_PAUSE_MS && (distance < 18 || repeating)));
+      if (atStore && d > 0 && !coasting) {
+        resetWheel();
+        return;
+      }
+      // A horizontal trackpad sweep may still include a large native Y delta.
+      // Never leak that component into the pinned sequence.
+      e.preventDefault();
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (coasting || (same && !atStore && age < WHEEL_PAUSE_MS)) {
+        accumulated = 0;
+        return;
+      }
+      if (gap >= WHEEL_GAP_MS || Math.sign(accumulated) !== d) accumulated = 0;
+      // A short backspin is not a new gesture. A deliberate reverse stroke
+      // can still interrupt a transition immediately.
+      const reversing = wheelTurn && !same && (age < 650 || gap < WHEEL_GAP_MS);
+      accumulated += d * distance;
+      if (Math.abs(accumulated) < (reversing ? 28 : 7)) return;
+      accumulated = 0;
+      if (!motion && y <= points[0] + EPS && d < 0) return;
+      if (motion && Math.sign(motion.to - motion.from) === d) {
+        // A new notch may arrive while native smooth scrolling eases through
+        // its last few pixels. Continue from the visible view without queuing.
+        const remaining = Math.abs(points[motion.to] - y);
+        const travel = Math.abs(points[motion.to] - points[motion.from]);
+        if (!same || remaining > travel * 0.05) return;
+        motion = null;
+      }
+      wheelTurn = { direction: d, at: e.timeStamp };
+      step(d, points);
     }
     function begin(e: TouchEvent) {
+      touch = null;
+      returningFromStore = false;
+      if (e.touches.length !== 1 || !allowed()) return;
+      resetWheel();
+      returningFromStore = scrollY > positions()[STORE] + EPS;
+      if (returningFromStore) return;
       const finger = e.touches[0];
-      touch =
-        e.touches.length === 1 &&
-        allowed() &&
-        scrollY <= positions().at(-1)! + 2
-          ? { x: finger.clientX, y: finger.clientY, consumed: false }
-          : null;
+      touch = {
+        x: finger.clientX,
+        y: finger.clientY,
+        consumed: false,
+        node: e.target instanceof Node ? e.target : null,
+      };
     }
     function move(e: TouchEvent) {
-      if (!touch || e.touches.length !== 1 || !e.cancelable) return;
+      if (!touch || e.touches.length !== 1 || !allowed()) return;
       if (touch.consumed) {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         return;
       }
       const delta = touch.y - e.touches[0].clientY;
       if (Math.abs(delta) <= Math.abs(touch.x - e.touches[0].clientX)) return;
-      const next = destination(Math.sign(delta));
-      if (next === undefined) {
+      const points = positions();
+      if (!motion && delta > 0 && scrollY >= points[STORE] - EPS) {
         touch = null;
         return;
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       if (Math.abs(delta) < 32) return;
       touch.consumed = true;
-      if (!busy()) turn(next);
+      step(Math.sign(delta), points);
     }
     function end(e: TouchEvent) {
-      if (touch?.consumed && e.cancelable) e.preventDefault();
+      const turned = touch?.consumed;
+      if (turned && e.cancelable) e.preventDefault();
       touch = null;
+      if (turned) onScroll();
     }
     function key(e: KeyboardEvent) {
+      returningFromStore = false;
       if (
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        e.isComposing
+        e.isComposing ||
+        !allowed()
       )
         return;
       const node = e.target as HTMLElement;
@@ -153,26 +253,52 @@ export function usePageTurns(
             : ["ArrowUp", "PageUp"].includes(e.key)
               ? -1
               : 0;
-      if (!d) return;
-      const next = destination(d);
-      if (next === undefined) return;
+      if (!d) {
+        if (e.key === "Home" || e.key === "End") interrupt();
+        return;
+      }
+      const points = positions();
+      resetWheel();
+      if (scrollY > points[STORE] + EPS) {
+        returningFromStore = d < 0;
+        return;
+      }
+      if (!motion && d > 0 && scrollY >= points[STORE] - EPS) return;
       e.preventDefault();
-      if (!busy() && !e.repeat) turn(next);
+      if (!e.repeat) step(d, points);
     }
-    // Finish a partial page after scrollbar dragging or returning from the catalog.
     function onScroll() {
-      window.clearTimeout(settle);
-      if (target !== null && Math.abs(scrollY - target) < 2) target = null;
+      clearTimeout(settle);
+      if (!allowed()) return;
+      const points = positions(),
+        end = points[STORE];
+      // Native momentum can keep running after touchcancel. Catch a crossing
+      // from below, never an explicit jump to the home page.
+      if (returningFromStore && scrollY < end - EPS) {
+        motion = null;
+        window.scrollTo({ top: end, behavior: "instant" });
+        return;
+      }
+      if (motion && Math.abs(scrollY - points[motion.to]) <= EPS) motion = null;
+      if (scrollY >= end - EPS) return;
       settle = window.setTimeout(() => {
-        if (touch || !allowed() || busy()) return;
+        if (touch?.node && !touch.node.isConnected) touch = null;
+        if (touch || !allowed()) return;
         const points = positions();
-        if (scrollY > points.at(-1)! + 2) return;
-        const nearest = points.reduce((a, b) =>
-          Math.abs(scrollY - a) < Math.abs(scrollY - b) ? a : b,
-        );
-        if (Math.abs(nearest - scrollY) > 2) turn(nearest);
+        if (scrollY >= points[STORE] - EPS) return;
+        const i = nearest(points),
+          to = motion?.to ?? i;
+        motion = null;
+        if (Math.abs(points[to] - scrollY) > EPS) turn(i, to, points);
       }, 240);
     }
+    function pointer(e: PointerEvent) {
+      if (e.pointerType !== "touch") interrupt();
+    }
+    // A reload can restore a partial scroll before we receive any events.
+    touchMode();
+    onScroll();
+    window.visualViewport?.addEventListener("resize", touchMode);
     const capture = { capture: true, passive: false };
     window.addEventListener("wheel", wheel, capture);
     window.addEventListener("touchstart", begin, {
@@ -184,9 +310,14 @@ export function usePageTurns(
     window.addEventListener("touchcancel", end, true);
     window.addEventListener("keydown", key, true);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", interrupt);
+    window.addEventListener("pointerdown", pointer);
+    window.addEventListener("click", interrupt, true);
     return () => {
+      select.current = null;
       clearTimeout(settle);
+      stage.style.removeProperty("touch-action");
+      window.visualViewport?.removeEventListener("resize", touchMode);
       window.removeEventListener("wheel", wheel, true);
       window.removeEventListener("touchstart", begin, true);
       window.removeEventListener("touchmove", move, true);
@@ -194,7 +325,10 @@ export function usePageTurns(
       window.removeEventListener("touchcancel", end, true);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", interrupt);
+      window.removeEventListener("pointerdown", pointer);
+      window.removeEventListener("click", interrupt, true);
     };
-  }, [live, obscured, track, pin]);
+  }, [paged, obscured, track, pin]);
+  return (index: number) => select.current?.(index);
 }

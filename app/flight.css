@@ -1,10 +1,26 @@
-.runway[data-live="true"]::after {
+.runway {
+  overflow-anchor: none;
+  --travel: calc(300dvh - 3 * var(--head));
+}
+/* Give the browser the correct document height during scroll restoration.
+   Once measured, only content that fits may use the full-page stops. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .runway:not([data-measured]) {
+    --runway-height: var(--travel);
+    --pin: sticky;
+  }
+}
+.runway[data-paged] {
+  --runway-height: var(--travel);
+  --pin: sticky;
+}
+.runway::after {
   content: "";
   display: block;
-  height: calc(300svh - 3 * var(--head));
+  height: var(--runway-height, 0px);
 }
-.runway[data-live="true"] .pinned {
-  position: sticky;
+.runway .pinned {
+  position: var(--pin, static);
   top: var(--head);
 }
 .flightCanvas,
@@ -88,8 +104,6 @@
   position: absolute;
   right: var(--pad);
   bottom: var(--inset);
-  display: flex;
-  gap: 8px;
 }
 .flightTools button {
   border: 1px solid #ffffff75;
@@ -105,7 +119,7 @@
   background: white;
   color: #000;
 }
-.flightTools button:last-child svg {
+.flightTools button svg {
   animation: downHint 1.4s 3;
 }
 @keyframes downHint {
@@ -121,17 +135,14 @@
     gap: 1em;
     padding: 0 1.2em;
   }
-  .flightTools {
-    gap: 2px;
-  }
   .flightTools button {
     border: 0;
     background: transparent;
   }
-  .runway[data-live="true"] .pager {
+  .runway[data-interactive] .pager {
     gap: 1.6vw;
   }
-  .runway[data-live="true"] .dash {
+  .runway[data-interactive] .dash {
     width: 7vw;
   }
   .flightTools {
@@ -143,7 +154,7 @@
     padding: 0 0.95em;
     gap: 0.5em;
   }
-  .runway[data-live="true"] .pager span {
+  .runway[data-interactive] .pager span {
     display: none;
   }
   .flightTools {
@@ -157,32 +168,32 @@
   }
 }
 @media (max-width: 700px) and (orientation: landscape) {
-  .runway[data-live="true"] .stage {
+  .runway[data-interactive] .stage {
     width: 76%;
     right: 0;
     mask-image: linear-gradient(90deg, transparent, #000 20%);
   }
-  .runway[data-live="true"] .caption {
+  .runway[data-interactive] .caption {
     margin: 3vw 0 2vw var(--pad);
   }
-  .runway[data-live="true"] h1 {
+  .runway[data-interactive] h1 {
     font-size: 7.6vw;
   }
-  .runway[data-live="true"] .caption p {
+  .runway[data-interactive] .caption p {
     font-size: 13px;
     margin: 1vw 0;
   }
-  .runway[data-live="true"] .campaignActions {
+  .runway[data-interactive] .campaignActions {
     gap: 6px;
   }
-  .runway[data-live="true"] .campaignActions button {
+  .runway[data-interactive] .campaignActions button {
     font-size: 12px;
     gap: 0.5em;
     padding: 0 0.9em;
     height: 44px;
     min-height: 44px;
   }
-  .runway[data-live="true"] .pager {
+  .runway[data-interactive] .pager {
     margin-top: 1vw;
   }
   .flightCanvas {
@@ -208,24 +219,24 @@
     font-size: 12px;
     margin-top: 0;
   }
-  .runway[data-live="true"] .hotspot {
+  .runway[data-interactive] .hotspot {
     top: 19%;
     right: 6%;
     left: 48%;
   }
 }
 @media (min-aspect-ratio: 2/1) and (min-width: 701px) {
-  .runway[data-live="true"] .caption {
+  .runway[data-interactive] .caption {
     margin: 2vw 0 1vw var(--pad);
   }
-  .runway[data-live="true"] h1 {
+  .runway[data-interactive] h1 {
     font-size: 6.25vw;
   }
-  .runway[data-live="true"] .caption p {
+  .runway[data-interactive] .caption p {
     font-size: 1.6vw;
     margin: 1.2vw 0;
   }
-  .runway[data-live="true"] .pager {
+  .runway[data-interactive] .pager {
     margin-top: 1vw;
   }
   .spotlight h2 {
@@ -241,14 +252,15 @@
     top: 50%;
   }
 }
-.runway[data-live="true"] .pager {
+.runway[data-interactive] .pager {
   width: max-content;
 }
-.runway[data-live="true"] + .tiles button {
-  animation: none;
-}
-.runway[data-live="true"] .campaign:has(.spotlight) .stage {
+.runway[data-interactive] .campaign:has(.spotlight) .stage {
   visibility: hidden;
+}
+.campaign[data-product] .stage :is(.point, .dust i),
+.campaign[data-product] .stage .lensGlint::after {
+  animation-play-state: paused;
 }
 
 /* One viewport including the sticky masthead. Allow extra height for large text. */
@@ -301,16 +313,16 @@
   }
 }
 @media (min-width: 701px) and (min-aspect-ratio: 9/5) {
-  .runway[data-live="true"] .caption {
+  .runway[data-interactive] .caption {
     margin-block: 1.5svh;
   }
-  .runway[data-live="true"] h1 {
+  .runway[data-interactive] h1 {
     font-size: min(8.25vw, 14.2svh);
   }
-  .runway[data-live="true"] .caption p {
+  .runway[data-interactive] .caption p {
     margin: 2svh 0 2.5svh;
   }
-  .runway[data-live="true"] .pager {
+  .runway[data-interactive] .pager {
     margin-top: 2.5svh;
   }
 }
@@ -399,23 +411,368 @@
   }
 }
 @media (max-height: 420px) and (orientation: landscape) {
-  .runway[data-live="true"] .caption {
+  .runway[data-interactive] .caption {
     margin-block: 1svh;
   }
-  .runway[data-live="true"] .caption h1 {
+  .runway[data-interactive] .caption h1 {
     font-size: min(7vw, 13svh);
   }
-  .runway[data-live="true"] .caption p {
+  .runway[data-interactive] .caption p {
     margin: 1.4svh 0;
     font-size: 13px;
   }
-  .runway[data-live="true"] .pager {
+  .runway[data-interactive] .pager {
     margin-top: 1svh;
   }
-  .runway[data-live="true"] .spotlight h2 {
+  .runway[data-interactive] .spotlight h2 {
     font-size: min(6.2vw, 12svh);
   }
-  .runway[data-live="true"] .spotlight h2 strong {
+  .runway[data-interactive] .spotlight h2 strong {
     font-size: min(9vw, 16svh);
+  }
+}
+
+/* Keep the ambient light behind the live WebGL layers. */
+.runway .flightBackdrop {
+  background:
+    radial-gradient(
+      ellipse 52% 78% at 68% 48%,
+      var(--ambience, #52103b),
+      transparent
+    ),
+    #040209;
+  transition: background-color 0.36s;
+}
+.campaign[data-product="1"] {
+  --ambience: #10154a;
+}
+.campaign[data-product="5"] {
+  --ambience: #751c51;
+}
+.campaign[data-product="1"] .spotlight strong {
+  background-image: linear-gradient(105deg, #18f3ff, #278eff 40%, #ca5fff);
+}
+.campaign[data-product="5"] .spotlight strong {
+  background-image: linear-gradient(105deg, #ff58ad, #ffb486);
+}
+.pulseTrigger {
+  position: absolute;
+  right: 7%;
+  top: 7%;
+  width: 54%;
+  height: 85%;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  color: white;
+  border-radius: 30%;
+  -webkit-tap-highlight-color: transparent;
+}
+.pulseTrigger span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(12px, 1vw, 17px);
+  background: #050524ce;
+  border: 1px solid #7fbbff77;
+  border-radius: 40px;
+  padding: 8px 16px;
+  font-weight: 650;
+  transition: transform 0.2s;
+}
+.pulseTrigger svg {
+  color: #48eafe;
+}
+.pulseTrigger:active span {
+  transform: scale(0.92);
+}
+@media (orientation: portrait) {
+  .runway .flightBackdrop {
+    background:
+      radial-gradient(
+        ellipse 85% 50% at 50% 26%,
+        var(--ambience, #52103b),
+        transparent
+      ),
+      #040209;
+  }
+  .pulseTrigger {
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: calc(var(--model-room) - 6px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pulseTrigger span {
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+  .pulseTrigger {
+    height: 91%;
+    top: 3%;
+    right: 9%;
+  }
+}
+
+/* Real perspective and four independently clickable faces. Only the
+   gallery's horizontal axis is animated. Vertical scrolling stays native. */
+.tiles {
+  --card: min(24.4vw, calc((100dvh - var(--head)) * 0.47));
+  display: grid;
+  grid-template-columns: 35% 65%;
+  grid-template-rows: auto auto;
+  align-content: center;
+  padding: calc((100dvh - var(--head)) * 0.05) 0
+    calc((100dvh - var(--head)) * 0.05) var(--pad);
+  min-height: calc(100dvh - var(--head));
+  background:
+    radial-gradient(
+      ellipse 51% 64% at 69% 52%,
+      #201053,
+      #06061d 57%,
+      transparent 87%
+    ),
+    #030308;
+  overflow: clip;
+  isolation: isolate;
+}
+.tiles h2 {
+  font-size: min(9.4vw, 15dvh);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  transform: skew(-5deg);
+  align-self: end;
+  width: max-content;
+}
+.tiles h2 strong {
+  display: block;
+  font-weight: 400;
+  background: var(--fire);
+  background-clip: text;
+  color: transparent;
+}
+.orbitActions {
+  margin-top: 4dvh;
+}
+.orbitActions .pager {
+  margin-top: 5dvh;
+}
+.orbitActions .pager b {
+  font-size: clamp(13px, 1.18vw, 20px);
+}
+.orbit {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  height: calc(var(--card) * 1.89);
+  position: relative;
+  perspective: calc(var(--card) * 4.2);
+  transform-style: preserve-3d;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.orbitRing {
+  position: absolute;
+  width: calc(2.36 * var(--card));
+  height: calc(0.39 * var(--card));
+  top: 4%;
+  border-radius: 50%;
+  border: 2px solid #bdf1ff;
+  box-shadow:
+    0 0 3px 1px #fff,
+    0 0 13px 2px #518dff,
+    0 0 32px 4px #1d2eff,
+    inset 0 0 12px #2d44ff;
+  transform: translateZ(calc(-0.52 * var(--card))) rotateZ(-3deg);
+  pointer-events: none;
+}
+.orbitRing.lower {
+  top: auto;
+  bottom: 4%;
+  border-color: #ffc4ff;
+  box-shadow:
+    0 0 3px 1px #fff,
+    0 0 13px 2px #ff2fc7,
+    0 0 32px 4px #9c1aff,
+    inset 0 0 12px #ff1bde;
+}
+.orbitCard {
+  position: absolute;
+  width: var(--card);
+  aspect-ratio: 0.79;
+  border-radius: 5%;
+  overflow: hidden;
+  text-align: left;
+  box-shadow: 0 18px 60px #000a;
+  background: #080818;
+}
+.orbitCard[aria-hidden="true"] {
+  pointer-events: none;
+}
+.orbitCard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ffffff94;
+  border-radius: inherit;
+  box-shadow: inset 0 0 14px #ffffff54;
+}
+.orbitCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 88% center;
+  transition: scale 0.4s;
+}
+.orbitCard:hover img {
+  scale: 1.045;
+}
+.orbitCard span {
+  position: absolute;
+  left: 6%;
+  bottom: 5%;
+  font-size: calc(var(--card) * 0.109);
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: white;
+  text-shadow: 0 2px 16px #000a;
+  transition: opacity 0.4s;
+}
+.orbitCard:before {
+  content: "";
+  position: absolute;
+  inset: 58% 0 0;
+  background: linear-gradient(transparent, #0009);
+  z-index: 1;
+}
+.orbitCard span {
+  z-index: 2;
+}
+.orbitCard:after {
+  z-index: 3;
+}
+@media (orientation: portrait) {
+  .tiles {
+    --card: min(43vw, 29dvh);
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto auto;
+    padding: 4dvh 0;
+    justify-items: center;
+    gap: 2.2dvh;
+    background:
+      radial-gradient(
+        ellipse 81% 45% at 50% 45%,
+        #271457,
+        #080723 60%,
+        transparent 94%
+      ),
+      #030308;
+  }
+  .tiles h2 {
+    font-size: min(14vw, 9.8dvh);
+  }
+  .tiles h2 strong {
+    display: inline;
+  }
+  .orbit {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .orbitActions {
+    margin: 0;
+    text-align: center;
+  }
+  .orbitActions .pager {
+    margin-top: 2.5dvh;
+    justify-content: center;
+    gap: 1.8vw;
+  }
+  .orbitActions .dash {
+    width: 6vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tiles {
+    --card: min(24vw, 34dvh);
+  }
+  .tiles h2 {
+    font-size: 12dvh;
+  }
+  .orbitActions .cta {
+    height: 42px;
+    min-height: 0;
+    font-size: 13px;
+  }
+  .orbitActions .pager {
+    margin-top: 3dvh;
+    gap: 5px;
+  }
+  .orbitActions button.dash {
+    width: 2.5vw;
+  }
+}
+
+.orbitCard[data-right="true"] span {
+  left: auto;
+  right: 7%;
+}
+.orbitCard[data-front="false"] span {
+  font-size: calc(var(--card) * 0.099);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbitCard span {
+    transition: opacity 0.18s ease;
+  }
+  .orbit:has(.orbitCard:hover) .orbitCard:not(:hover) span {
+    opacity: 0.8;
+  }
+}
+
+/* A single, scrollable product view when animation is turned off mid-visit. */
+.campaign[data-still] .stage,
+.campaign[data-still] .caption {
+  visibility: hidden;
+}
+.campaign[data-still] {
+  background: radial-gradient(
+    ellipse at 70% 38%,
+    var(--ambience, #50204c),
+    #06050d 64%
+  );
+}
+.productStill {
+  position: absolute;
+  inset: 6% 5% 9% 42%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+.productStill img {
+  width: auto;
+  height: auto;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8%;
+}
+@media (orientation: portrait) {
+  .productStill {
+    inset: 8px 5% auto;
+    height: calc(var(--model-room) - 24px);
+  }
+}
+@media (orientation: landscape) and (max-width: 700px) {
+  .runway .flightCanvas {
+    mask-image: linear-gradient(90deg, transparent, black 13%);
+  }
+  .runway[data-interactive] .spotlight .dash {
+    width: clamp(24px, 4vw, 32px);
+  }
+  .productStill {
+    left: 50%;
   }
 }
